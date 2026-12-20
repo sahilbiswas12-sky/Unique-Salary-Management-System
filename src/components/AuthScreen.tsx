@@ -44,8 +44,27 @@ export function AuthScreen({
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/popup-closed-by-user') {
         setError('Sign-in popup was closed before completing.');
+      } else if (code === 'auth/cancelled-popup-request') {
+        setError('A sign-in popup is already open. Please finish or close it and try again.');
+      } else if (code === 'auth/popup-blocked') {
+        setError('Your browser blocked the Google Sign-In popup. Please allow popups for this site and try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setError(
+          `This domain (${host}) is not authorized for Google Sign-In yet. Add it under Firebase Console → Authentication → Settings → Authorized domains, or continue in a local workspace.`
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setError('Google Sign-In is not enabled for this project yet. Enable it in Firebase Console → Authentication → Sign-in method.');
+      } else if (code === 'auth/network-request-failed') {
+        setError('Network error while contacting Google Sign-In. Please check your connection and try again.');
+      } else if (code === 'auth/internal-error' || code === 'auth/web-storage-unsupported') {
+        setError(
+          'Google Sign-In could not finish in this browser context. Please allow popups and third-party cookies/storage, or continue in a local workspace.'
+        );
       } else {
-        setError('Unable to complete Google Sign-In right now. You can also continue in a local workspace.');
+        setError(
+          `Unable to complete Google Sign-In${code ? ` (${code})` : ''}. You can also continue in a local workspace.`
+        );
       }
     } finally {
       setLoading(false);

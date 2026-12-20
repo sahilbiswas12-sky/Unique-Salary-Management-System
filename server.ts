@@ -14,10 +14,11 @@ app.set('trust proxy', 1);
 
 const PORT = Number(process.env.PORT) || 3000;
 
-// Security headers (preserve iframe embedding inside AI Studio preview)
+// Security headers (preserve iframe embedding inside AI Studio preview and Firebase OAuth popups)
 app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
