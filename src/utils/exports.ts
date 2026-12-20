@@ -232,7 +232,7 @@ export function downloadPayslipPdf(params: {
   );
 
   doc.text(
-    'This is a computer-generated payslip issued via PayLedger and does not require a physical signature. Tax estimates are indicative.',
+    'This is a computer-generated payslip issued via Wagebook and does not require a physical signature. Tax estimates are indicative.',
     14,
     280
   );

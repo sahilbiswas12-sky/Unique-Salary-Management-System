@@ -38,7 +38,7 @@ export function AssistantView({
       role: 'assistant',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       content:
-        'Hello! I am your PayLedger financial assistant. I can explain your salary structure, PF/ESI/PT/TDS deductions, tax regime options, loan EMI schedules, and savings habits.\n\nNote: Responses are educational estimates and do not replace official tax or legal advice.',
+        'Hello! I am your Wagebook financial assistant. I can explain your salary structure, PF/ESI/PT/TDS deductions, tax regime options, loan EMI schedules, and savings habits.\n\nNote: Responses are educational estimates and do not replace official tax or legal advice.',
     },
   ]);
   const [input, setInput] = useState('');

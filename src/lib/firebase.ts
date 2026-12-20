@@ -104,7 +104,7 @@ export async function syncUserProfile(user: User) {
     if (!snap || !snap.exists()) {
       await setDoc(ref, {
         uid: user.uid,
-        displayName: (user.displayName || user.email?.split('@')[0] || 'PayLedger User').slice(0, 120),
+        displayName: (user.displayName || user.email?.split('@')[0] || 'Wagebook User').slice(0, 120),
         email: (user.email || 'user@example.com').slice(0, 200),
         role: user.email === 'sahilbiswas890@gmail.com' ? 'admin' : 'employee',
         twoFactorEnabled: false,

@@ -672,7 +672,7 @@ export function SettingsSecurityView({
         </div>
       </Modal>
 
-      <Modal open={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} title="PayLedger Privacy Policy" maxWidth="max-w-lg">
+      <Modal open={showPrivacyModal} onClose={() => setShowPrivacyModal(false)} title="Wagebook Privacy Policy" maxWidth="max-w-lg">
         <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
           <p><strong className="text-slate-900 dark:text-slate-100">Data Minimization:</strong> Bank account numbers are restricted to last-4 masked digits; PAN/UAN strings are masked for payroll display.</p>
           <p><strong className="text-slate-900 dark:text-slate-100">Owner Isolation:</strong> Cloud-synced records in Firestore are scoped per authenticated user ID and enforced with server-side security rules.</p>

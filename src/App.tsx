@@ -583,7 +583,7 @@ function PayLedgerApp() {
     const item: AppNotification = {
       id: generateSafeId('notif'),
       title: newNotifTitle.trim(),
-      message: newNotifMessage.trim() || 'Custom reminder scheduled in PayLedger.',
+      message: newNotifMessage.trim() || 'Custom reminder scheduled in Wagebook.',
       category: newNotifCategory,
       date: new Date().toISOString().slice(0, 10),
       read: false,
@@ -602,7 +602,7 @@ function PayLedgerApp() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'PayLedger_Data_Export.json';
+    a.download = 'Wagebook_Data_Export.json';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast('Workspace JSON export downloaded.');
@@ -678,7 +678,7 @@ function PayLedgerApp() {
               />
             )}
             <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white truncate">
-              PayLedger
+              Wagebook
             </span>
           </div>
           <button

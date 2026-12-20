@@ -116,11 +116,11 @@ export function AuthScreen({
           <div className="flex items-center gap-3">
             <img
               src={DEFAULT_COMPANY_LOGO_URL}
-              alt="PayLedger logo"
+              alt="Wagebook logo"
               referrerPolicy="no-referrer"
               className="w-9 h-9 rounded-lg object-contain bg-white p-1 shrink-0"
             />
-            <span className="font-display text-xl font-bold tracking-tight">PayLedger</span>
+            <span className="font-display text-xl font-bold tracking-tight">Wagebook</span>
           </div>
 
           <div className="max-w-lg">
@@ -162,12 +162,12 @@ export function AuthScreen({
           <div className="lg:hidden flex items-center gap-2.5">
             <img
               src={DEFAULT_COMPANY_LOGO_URL}
-              alt="PayLedger logo"
+              alt="Wagebook logo"
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-lg object-contain bg-white border border-slate-200 dark:border-slate-700 p-0.5 shrink-0"
             />
             <span className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50">
-              PayLedger
+              Wagebook
             </span>
           </div>
           <div className="ml-auto">
@@ -185,7 +185,7 @@ export function AuthScreen({
         <div className="w-full max-w-md mx-auto my-8">
           <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
             {mode === 'signin'
-              ? 'Sign in to PayLedger'
+              ? 'Sign in to Wagebook'
               : mode === 'register'
                 ? 'Create your account'
                 : 'Reset your password'}
@@ -352,7 +352,7 @@ export function AuthScreen({
         </div>
 
         <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">
-          PayLedger never exposes passwords, API keys, or unmasked bank numbers in your browser.
+          Wagebook never exposes passwords, API keys, or unmasked bank numbers in your browser.
         </p>
       </div>
     </div>

@@ -108,7 +108,7 @@ app.post('/api/assistant', async (req: Request, res: Response) => {
 - Active Loan Outstanding Balance: ${context.activeLoanBalance ?? 'N/A'}`
     : 'No active salary snapshot attached.';
 
-  const systemInstruction = `You are the PayLedger Financial & Payroll Assistant.
+  const systemInstruction = `You are the Wagebook Financial & Payroll Assistant.
 Help users understand salary calculations, gross vs. net pay, HRA, DA, PF (EPF/EPS), ESI, Professional Tax, TDS, Indian Income Tax New vs. Old Regimes (including FY 2025-26 / 2026-27 updated slabs), loan EMI amortization, payslips, and personal savings strategies.
 Rules:
 1. Keep responses clear, practical, structured with concise headings or short bullet points, and easy for non-technical users to read.
@@ -173,7 +173,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PayLedger server listening on http://localhost:${PORT}`);
+    console.log(`Wagebook server listening on http://localhost:${PORT}`);
   });
 }
 

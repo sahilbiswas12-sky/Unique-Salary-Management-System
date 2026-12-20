@@ -304,7 +304,7 @@ export function PayslipView({
           </div>
 
           <p className="text-[11px] text-slate-400 text-center pt-2">
-            System-generated payslip issued via PayLedger. Tax calculations shown are indicative estimates for payroll planning.
+            System-generated payslip issued via Wagebook. Tax calculations shown are indicative estimates for payroll planning.
           </p>
         </div>
       </div>
