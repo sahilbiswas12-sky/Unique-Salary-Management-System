@@ -287,13 +287,184 @@ export interface ChatMessage {
   isError?: boolean;
 }
 
+export interface Department {
+  id: string;
+  companyId: string;
+  name: string;
+  code: string;
+  costCenter: string;
+  headEmployeeId: string;
+  annualBudget: number;
+  description?: string;
+}
+
+export interface PayrollRunEmployeeSummary {
+  employeeId: string;
+  employeeCode: string;
+  employeeName: string;
+  department: string;
+  grossSalary: number;
+  deductions: number;
+  reimbursements: number;
+  bonusAdjustment: number;
+  netPayable: number;
+}
+
+export interface PayrollRun {
+  id: string;
+  companyId: string;
+  month: string; // YYYY-MM
+  paymentDate: string; // YYYY-MM-DD
+  currency: CurrencyCode;
+  employeeCount: number;
+  totalGross: number;
+  totalDeductions: number;
+  totalReimbursements: number;
+  totalNet: number;
+  status: 'draft' | 'approved' | 'disbursed';
+  notes?: string;
+  createdAt: string;
+  items: PayrollRunEmployeeSummary[];
+}
+
+export type ReimbursementCategory =
+  | 'Travel'
+  | 'Meals & Hosting'
+  | 'Equipment & Software'
+  | 'Training'
+  | 'Remote & Internet'
+  | 'Medical'
+  | 'Other';
+
+export type ReimbursementStatus = 'submitted' | 'approved' | 'reimbursed' | 'rejected';
+
+export interface ReimbursementClaim {
+  id: string;
+  companyId: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  title: string;
+  category: ReimbursementCategory;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  currency: CurrencyCode;
+  receiptRef?: string;
+  billable: boolean;
+  status: ReimbursementStatus;
+  reviewerNote?: string;
+}
+
+export type AssetCategory =
+  | 'Laptop'
+  | 'Monitor'
+  | 'Mobile Device'
+  | 'Furniture'
+  | 'Software License'
+  | 'Access Card'
+  | 'Vehicle'
+  | 'Other';
+
+export type AssetStatus = 'available' | 'assigned' | 'maintenance' | 'retired';
+
+export interface CompanyAsset {
+  id: string;
+  companyId: string;
+  assetTag: string;
+  name: string;
+  category: AssetCategory;
+  serialNumber: string;
+  purchaseDate: string; // YYYY-MM-DD
+  purchaseValue: number;
+  warrantyExpiry: string; // YYYY-MM-DD
+  currency: CurrencyCode;
+  assignedEmployeeId: string;
+  department: string;
+  status: AssetStatus;
+  notes?: string;
+}
+
+export type DocumentCategory =
+  | 'Policy'
+  | 'Contract'
+  | 'SOP'
+  | 'Compliance'
+  | 'HR Template'
+  | 'Tax Filing';
+
+export interface CompanyDocument {
+  id: string;
+  companyId: string;
+  title: string;
+  category: DocumentCategory;
+  version: string;
+  owner: string;
+  effectiveDate: string; // YYYY-MM-DD
+  expiryDate?: string; // YYYY-MM-DD
+  linkUrl?: string;
+  notes?: string;
+  acknowledgments: number;
+}
+
+export type HrLetterType =
+  | 'offer'
+  | 'appointment'
+  | 'increment'
+  | 'experience'
+  | 'confirmation';
+
+export interface HolidayEntry {
+  id: string;
+  companyId: string;
+  name: string;
+  date: string; // YYYY-MM-DD
+  type: 'national' | 'regional' | 'optional' | 'company';
+  location: string;
+}
+
+export type ComplianceStatus = 'upcoming' | 'in_progress' | 'filed' | 'overdue';
+
+export interface ComplianceItem {
+  id: string;
+  companyId: string;
+  title: string;
+  authority: 'PF (EPFO)' | 'ESI (ESIC)' | 'Income Tax (TDS)' | 'Professional Tax' | 'GST' | 'ROC / MCA' | 'Internal Audit';
+  period: string;
+  dueDate: string; // YYYY-MM-DD
+  owner: string;
+  amount: number;
+  currency: CurrencyCode;
+  status: ComplianceStatus;
+  referenceNumber?: string;
+}
+
+export interface CompanyAnnouncement {
+  id: string;
+  companyId: string;
+  title: string;
+  body: string;
+  author: string;
+  priority: 'normal' | 'important' | 'urgent';
+  audience: string;
+  date: string; // YYYY-MM-DD
+  pinned: boolean;
+}
+
 export interface WorkspaceState {
   companies: CompanyProfile[];
   activeCompanyId: string;
   employees: Employee[];
+  departments: Department[];
   salaryHistory: SalaryRecord[];
+  payrollRuns: PayrollRun[];
   attendance: AttendanceEntry[];
   loans: LoanRecord[];
+  reimbursements: ReimbursementClaim[];
+  assets: CompanyAsset[];
+  documents: CompanyDocument[];
+  holidays: HolidayEntry[];
+  complianceItems: ComplianceItem[];
+  announcements: CompanyAnnouncement[];
   expenses: ExpenseEntry[];
   savingsGoals: SavingsGoal[];
   notifications: AppNotification[];

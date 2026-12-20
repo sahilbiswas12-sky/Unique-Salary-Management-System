@@ -6,10 +6,13 @@ import {
   CompanyProfile,
   CurrencyCode,
   Employee,
+  HrLetterType,
+  PayrollRun,
   PayslipTemplate,
   SalaryCalculationResult,
   SalaryRecord,
 } from '../types';
+import { formatHrLetterContent } from './company';
 import { formatCurrency } from './payroll';
 import { sanitizeCsvCell } from './validation';
 
@@ -308,3 +311,162 @@ export function downloadPayrollReportPdf(
 
   doc.save(`${title.replace(/\s+/g, '_')}.pdf`);
 }
+
+export function downloadPayrollBatchPdf(company: CompanyProfile, run: PayrollRun) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  doc.setFillColor(15, 118, 110);
+  doc.rect(0, 0, 297, 4, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${company.name} — Payroll Batch Payout Sheet`, 14, 18);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `Pay Month: ${run.month} · Pay Date: ${run.paymentDate} · Status: ${run.status.toUpperCase()} · Employees: ${run.employeeCount}`,
+    14,
+    24
+  );
+
+  autoTable(doc, {
+    startY: 30,
+    head: [['Emp ID', 'Employee', 'Department', 'Gross', 'Deductions', 'Reimbursements', 'Bonus Adj.', 'Net Payable']],
+    body: [
+      ...run.items.map((item) => [
+        item.employeeCode,
+        item.employeeName,
+        item.department,
+        formatCurrency(item.grossSalary, run.currency),
+        formatCurrency(item.deductions, run.currency),
+        formatCurrency(item.reimbursements, run.currency),
+        formatCurrency(item.bonusAdjustment, run.currency),
+        formatCurrency(item.netPayable, run.currency),
+      ]),
+      [
+        'TOTAL',
+        `${run.employeeCount} Employees`,
+        '',
+        formatCurrency(run.totalGross, run.currency),
+        formatCurrency(run.totalDeductions, run.currency),
+        formatCurrency(run.totalReimbursements, run.currency),
+        '',
+        formatCurrency(run.totalNet, run.currency),
+      ],
+    ],
+    headStyles: { fillColor: [15, 118, 110], textColor: [255, 255, 255], fontSize: 8.5 },
+    styles: { fontSize: 8.5, cellPadding: 2.5 },
+    columnStyles: {
+      3: { halign: 'right' },
+      4: { halign: 'right' },
+      5: { halign: 'right' },
+      6: { halign: 'right' },
+      7: { halign: 'right' },
+    },
+    didParseCell: (data) => {
+      if (data.row.index === run.items.length && data.section === 'body') {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = [241, 245, 249];
+      }
+    },
+  });
+
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Issued via Wagebook Payroll Run Center. Statutory figures should be verified prior to bank disbursement.', 14, 198);
+  doc.save(`Payroll_Batch_${company.name.replace(/\s+/g, '_')}_${run.month}.pdf`);
+}
+
+export function downloadHrLetterPdf(params: {
+  company: CompanyProfile;
+  employee: Employee;
+  letterType: HrLetterType;
+  effectiveDate: string;
+  lastWorkingDate?: string;
+  annualCtcText: string;
+  monthlyGrossText: string;
+  signatoryName: string;
+  signatoryTitle: string;
+}) {
+  const {
+    company,
+    employee,
+    letterType,
+    effectiveDate,
+    lastWorkingDate,
+    annualCtcText,
+    monthlyGrossText,
+    signatoryName,
+    signatoryTitle,
+  } = params;
+
+  const content = formatHrLetterContent({
+    letterType,
+    companyName: company.legalName || company.name,
+    employeeName: employee.fullName,
+    employeeCode: employee.employeeCode,
+    department: employee.department,
+    designation: employee.designation,
+    joiningDate: employee.joiningDate,
+    effectiveDate,
+    lastWorkingDate,
+    annualCtcText,
+    monthlyGrossText,
+    signatoryName: signatoryName || 'Authorized Signatory',
+    signatoryTitle: signatoryTitle || 'Human Resources',
+  });
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  doc.setFillColor(15, 118, 110);
+  doc.rect(0, 0, 210, 5, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text(company.name, 20, 22);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  const line2 = [company.legalName, company.address, company.city].filter(Boolean).join(' · ');
+  if (line2) doc.text(line2, 20, 28);
+  const line3 = [company.taxId ? `Tax ID: ${company.taxId}` : '', company.email, company.phone]
+    .filter(Boolean)
+    .join(' · ');
+  if (line3) doc.text(line3, 20, 33);
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(20, 40, 190, 40);
+
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Date: ${effectiveDate}`, 20, 50);
+  doc.text(`Ref: WB/${letterType.toUpperCase()}/${employee.employeeCode}`, 190, 50, { align: 'right' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(15, 118, 110);
+  doc.text(content.subject, 20, 64);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10.5);
+  doc.setTextColor(30, 41, 59);
+
+  let cursorY = 78;
+  for (const para of content.paragraphs) {
+    const lines = doc.splitTextToSize(para, 170) as string[];
+    doc.text(lines, 20, cursorY);
+    cursorY += lines.length * 6 + 6;
+  }
+
+  doc.setDrawColor(226, 232, 240);
+  doc.line(20, 272, 190, 272);
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Official company correspondence issued via Wagebook · ${company.name}`, 20, 279);
+
+  doc.save(`${letterType}_${employee.employeeCode}_${effectiveDate}.pdf`);
+}
+

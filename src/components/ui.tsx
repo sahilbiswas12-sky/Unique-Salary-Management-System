@@ -185,7 +185,11 @@ export function ProgressRing({
           className="transition-all duration-300"
         />
       </svg>
-      <span className="absolute font-mono text-[10px] font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+      <span
+        className={`absolute font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200 ${
+          size >= 96 ? 'text-xl' : size >= 64 ? 'text-xs' : 'text-[10px]'
+        }`}
+      >
         {Math.round(safePct)}%
       </span>
     </div>

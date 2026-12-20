@@ -2,18 +2,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Bell,
+  Building2,
   Calculator,
   CalendarClock,
+  ClipboardCheck,
   FileSpreadsheet,
+  FileText,
   History,
   Landmark,
+  Laptop,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquare,
   Moon,
+  Play,
   Plus,
+  Receipt,
   Scale,
+  Search,
   Settings,
   Sun,
   Trash2,
@@ -25,11 +32,20 @@ import {
   AppNotification,
   AttendanceEntry,
   AuditLogEntry,
+  CompanyAnnouncement,
+  CompanyAsset,
+  CompanyDocument,
   CompanyProfile,
+  ComplianceItem,
   CurrencyCode,
+  Department,
   Employee,
   ExpenseEntry,
+  HolidayEntry,
   LoanRecord,
+  PayrollRun,
+  ReimbursementClaim,
+  ReimbursementStatus,
   SalaryRecord,
   SalaryStructure,
   SavingsGoal,
@@ -38,6 +54,7 @@ import {
 } from './types';
 import { ADMIN_AVATAR_URL, createInitialWorkspaceState, DEFAULT_COMPANY_LOGO_URL } from './data/seed';
 import { calculateSalary } from './utils/payroll';
+import { computePayrollRunRows } from './utils/company';
 import { generateSafeId, isSafeImageSrc } from './utils/validation';
 import {
   appendAuditLogToCloud,
@@ -54,12 +71,19 @@ import {
 } from './lib/firebase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthScreen } from './components/AuthScreen';
+import { CommandItem, CommandPalette } from './components/CommandPalette';
 import { Button, Modal, ToastBanner } from './components/ui';
 import { DashboardView } from './views/DashboardView';
 import { SalaryCalculatorView } from './views/SalaryCalculatorView';
 import { PayslipView } from './views/PayslipView';
 import { SalaryHistoryView } from './views/SalaryHistoryView';
 import { EmployeesView } from './views/EmployeesView';
+import { DepartmentsView } from './views/DepartmentsView';
+import { PayrollRunView } from './views/PayrollRunView';
+import { ReimbursementsView } from './views/ReimbursementsView';
+import { AssetsView } from './views/AssetsView';
+import { DocumentsLettersView } from './views/DocumentsLettersView';
+import { CompanyHubView } from './views/CompanyHubView';
 import { AttendanceView } from './views/AttendanceView';
 import { LoansView } from './views/LoansView';
 import { ExpensesSavingsView } from './views/ExpensesSavingsView';
@@ -70,16 +94,22 @@ import { SettingsSecurityView } from './views/SettingsSecurityView';
 
 type ViewId =
   | 'dashboard'
+  | 'payroll_run'
   | 'calculator'
   | 'payslips'
   | 'history'
   | 'employees'
+  | 'departments'
   | 'attendance'
+  | 'documents'
+  | 'reimbursements'
   | 'loans'
+  | 'assets'
   | 'expenses'
   | 'tax'
   | 'reports'
   | 'assistant'
+  | 'hub'
   | 'settings';
 
 const STORAGE_KEY = 'payledger_workspace_v2';
@@ -91,49 +121,68 @@ const NAV_GROUPS: {
   items: { id: ViewId; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }[] = [
   {
-    label: 'Overview',
+    label: 'Command',
     items: [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'calculator', label: 'Salary Calculator', icon: Calculator },
-      { id: 'payslips', label: 'Salary Slips', icon: FileSpreadsheet },
-      { id: 'history', label: 'Salary History', icon: History },
-    ],
-  },
-  {
-    label: 'Workforce',
-    items: [
-      { id: 'employees', label: 'Employees', icon: Users },
-      { id: 'attendance', label: 'Attendance & Leave', icon: CalendarClock },
-      { id: 'loans', label: 'Loans & Advances', icon: Landmark },
-    ],
-  },
-  {
-    label: 'Finance & Tax',
-    items: [
-      { id: 'expenses', label: 'Expenses & Savings', icon: Wallet },
-      { id: 'tax', label: 'Tax & Deductions', icon: Scale },
       { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
       { id: 'assistant', label: 'Financial Assistant', icon: MessageSquare },
     ],
   },
   {
-    label: 'Workspace',
-    items: [{ id: 'settings', label: 'Settings & Security', icon: Settings }],
+    label: 'People & Org',
+    items: [
+      { id: 'employees', label: 'Employees', icon: Users },
+      { id: 'departments', label: 'Departments & Budgets', icon: Building2 },
+      { id: 'attendance', label: 'Attendance & Leave', icon: CalendarClock },
+      { id: 'documents', label: 'HR Letters & Docs', icon: FileText },
+    ],
+  },
+  {
+    label: 'Payroll & Tax',
+    items: [
+      { id: 'payroll_run', label: 'Payroll Run Center', icon: Play },
+      { id: 'calculator', label: 'Salary Calculator', icon: Calculator },
+      { id: 'payslips', label: 'Salary Slips', icon: FileSpreadsheet },
+      { id: 'history', label: 'Salary History', icon: History },
+      { id: 'tax', label: 'Tax & Deductions', icon: Scale },
+    ],
+  },
+  {
+    label: 'Finance & Ops',
+    items: [
+      { id: 'reimbursements', label: 'Reimbursements', icon: Receipt },
+      { id: 'loans', label: 'Loans & Advances', icon: Landmark },
+      { id: 'assets', label: 'Assets & Inventory', icon: Laptop },
+      { id: 'expenses', label: 'Expenses & Savings', icon: Wallet },
+    ],
+  },
+  {
+    label: 'Governance',
+    items: [
+      { id: 'hub', label: 'Compliance & Hub', icon: ClipboardCheck },
+      { id: 'settings', label: 'Settings & Security', icon: Settings },
+    ],
   },
 ];
 
 const VIEW_LABELS: Record<ViewId, string> = {
   dashboard: 'Dashboard',
+  payroll_run: 'Payroll Run Center',
   calculator: 'Salary Calculator',
   payslips: 'Salary Slips',
   history: 'Salary History',
   employees: 'Employees',
+  departments: 'Departments & Budgets',
   attendance: 'Attendance & Leave',
+  documents: 'HR Letters & Docs',
+  reimbursements: 'Reimbursements',
   loans: 'Loans & Advances',
+  assets: 'Assets & Inventory',
   expenses: 'Expenses & Savings',
   tax: 'Tax & Deductions',
   reports: 'Reports & Analytics',
   assistant: 'Financial Assistant',
+  hub: 'Compliance & Hub',
   settings: 'Settings & Security',
 };
 
@@ -143,20 +192,33 @@ function loadInitialWorkspace(): WorkspaceState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as WorkspaceState;
+      const parsed = JSON.parse(raw) as Partial<WorkspaceState>;
       if (parsed && Array.isArray(parsed.companies) && parsed.companies.length > 0) {
+        const base = createInitialWorkspaceState();
+        const merged: WorkspaceState = {
+          ...base,
+          ...parsed,
+          departments: Array.isArray(parsed.departments) ? parsed.departments : [],
+          payrollRuns: Array.isArray(parsed.payrollRuns) ? parsed.payrollRuns : [],
+          reimbursements: Array.isArray(parsed.reimbursements) ? parsed.reimbursements : [],
+          assets: Array.isArray(parsed.assets) ? parsed.assets : [],
+          documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+          holidays: Array.isArray(parsed.holidays) ? parsed.holidays : [],
+          complianceItems: Array.isArray(parsed.complianceItems) ? parsed.complianceItems : [],
+          announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
+        };
         if (!localStorage.getItem(LOGO_MIGRATION_KEY)) {
           localStorage.setItem(LOGO_MIGRATION_KEY, '1');
           return {
-            ...parsed,
-            companies: parsed.companies.map((c) =>
-              c.id === parsed.activeCompanyId && !c.logoDataUrl
+            ...merged,
+            companies: merged.companies.map((c) =>
+              c.id === merged.activeCompanyId && !c.logoDataUrl
                 ? { ...c, logoDataUrl: DEFAULT_COMPANY_LOGO_URL }
                 : c
             ),
           };
         }
-        return parsed;
+        return merged;
       }
     }
     localStorage.setItem(LOGO_MIGRATION_KEY, '1');
@@ -178,6 +240,7 @@ function PayLedgerApp() {
   const [activeView, setActiveView] = useState<ViewId>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [newNotifTitle, setNewNotifTitle] = useState('');
   const [newNotifMessage, setNewNotifMessage] = useState('');
   const [newNotifCategory, setNewNotifCategory] = useState<AppNotification['category']>('payroll');
@@ -221,6 +284,18 @@ function PayLedgerApp() {
       // ignore storage quota errors
     }
   }, [workspace]);
+
+  // Global Ctrl+K / Cmd+K shortcut for Command Palette
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Startup Firestore connectivity check & Auth subscription
   useEffect(() => {
@@ -298,6 +373,46 @@ function PayLedgerApp() {
   const companyGoals = useMemo(
     () => workspace.savingsGoals.filter((g) => g.companyId === activeCompany.id),
     [workspace.savingsGoals, activeCompany.id]
+  );
+
+  const companyDepartments = useMemo(
+    () => (workspace.departments || []).filter((d) => d.companyId === activeCompany.id),
+    [workspace.departments, activeCompany.id]
+  );
+
+  const companyPayrollRuns = useMemo(
+    () => (workspace.payrollRuns || []).filter((r) => r.companyId === activeCompany.id),
+    [workspace.payrollRuns, activeCompany.id]
+  );
+
+  const companyReimbursements = useMemo(
+    () => (workspace.reimbursements || []).filter((c) => c.companyId === activeCompany.id),
+    [workspace.reimbursements, activeCompany.id]
+  );
+
+  const companyAssets = useMemo(
+    () => (workspace.assets || []).filter((a) => a.companyId === activeCompany.id),
+    [workspace.assets, activeCompany.id]
+  );
+
+  const companyDocuments = useMemo(
+    () => (workspace.documents || []).filter((d) => d.companyId === activeCompany.id),
+    [workspace.documents, activeCompany.id]
+  );
+
+  const companyHolidays = useMemo(
+    () => (workspace.holidays || []).filter((h) => h.companyId === activeCompany.id),
+    [workspace.holidays, activeCompany.id]
+  );
+
+  const companyCompliance = useMemo(
+    () => (workspace.complianceItems || []).filter((c) => c.companyId === activeCompany.id),
+    [workspace.complianceItems, activeCompany.id]
+  );
+
+  const companyAnnouncements = useMemo(
+    () => (workspace.announcements || []).filter((a) => a.companyId === activeCompany.id),
+    [workspace.announcements, activeCompany.id]
   );
 
   const calc = useMemo(() => calculateSalary(workspace.calculatorDraft), [workspace.calculatorDraft]);
@@ -597,6 +712,279 @@ function PayLedgerApp() {
     showToast('Reminder added to notifications.');
   };
 
+  // --- Company Operations Handlers ---
+  const handleSaveDepartment = (dept: Department, isEdit: boolean) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      departments: isEdit
+        ? prev.departments.map((d) => (d.id === dept.id ? dept : d))
+        : [dept, ...prev.departments],
+    }));
+    addAudit(isEdit ? 'UPDATE' : 'CREATE', 'Department', `${isEdit ? 'Updated' : 'Created'} department "${dept.name}".`);
+    showToast(isEdit ? 'Department updated.' : 'Department created.');
+  };
+
+  const handleDeleteDepartment = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      departments: prev.departments.filter((d) => d.id !== id),
+    }));
+    addAudit('DELETE', 'Department', `Removed department ${id}.`, 'warning');
+    showToast('Department removed.', 'info');
+  };
+
+  const handleSaveClaim = (claim: ReimbursementClaim, isEdit: boolean) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      reimbursements: isEdit
+        ? prev.reimbursements.map((c) => (c.id === claim.id ? claim : c))
+        : [claim, ...prev.reimbursements],
+    }));
+    addAudit(isEdit ? 'UPDATE' : 'CREATE', 'Reimbursement', `${isEdit ? 'Updated' : 'Submitted'} claim "${claim.title}".`);
+    showToast(isEdit ? 'Claim updated.' : 'Reimbursement claim submitted.');
+  };
+
+  const handleUpdateClaimStatus = (id: string, status: ReimbursementStatus) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      reimbursements: prev.reimbursements.map((c) => (c.id === id ? { ...c, status } : c)),
+    }));
+    addAudit('APPROVE', 'Reimbursement', `Marked claim ${id} as ${status}.`);
+    showToast(`Claim marked as ${status}.`);
+  };
+
+  const handleDeleteClaim = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      reimbursements: prev.reimbursements.filter((c) => c.id !== id),
+    }));
+    showToast('Reimbursement claim deleted.', 'info');
+  };
+
+  const handleSaveAsset = (asset: CompanyAsset, isEdit: boolean) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      assets: isEdit
+        ? prev.assets.map((a) => (a.id === asset.id ? asset : a))
+        : [asset, ...prev.assets],
+    }));
+    addAudit(isEdit ? 'UPDATE' : 'CREATE', 'Asset', `${isEdit ? 'Updated' : 'Registered'} asset "${asset.name}" (${asset.assetTag}).`);
+    showToast(isEdit ? 'Asset updated.' : 'Asset registered.');
+  };
+
+  const handleDeleteAsset = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      assets: prev.assets.filter((a) => a.id !== id),
+    }));
+    showToast('Asset removed from registry.', 'info');
+  };
+
+  const handleSaveDocument = (doc: CompanyDocument, isEdit: boolean) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      documents: isEdit
+        ? prev.documents.map((d) => (d.id === doc.id ? doc : d))
+        : [doc, ...prev.documents],
+    }));
+    addAudit(isEdit ? 'UPDATE' : 'CREATE', 'Document', `${isEdit ? 'Updated' : 'Added'} document "${doc.title}".`);
+    showToast(isEdit ? 'Document updated.' : 'Document added to vault.');
+  };
+
+  const handleDeleteDocument = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      documents: prev.documents.filter((d) => d.id !== id),
+    }));
+    showToast('Document removed.', 'info');
+  };
+
+  const handleAcknowledgeDocument = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      documents: prev.documents.map((d) =>
+        d.id === id ? { ...d, acknowledgments: (d.acknowledgments || 0) + 1 } : d
+      ),
+    }));
+    showToast('Document acknowledgment recorded.');
+  };
+
+  const handleSaveHoliday = (holiday: HolidayEntry) => {
+    setWorkspace((prev) => ({ ...prev, holidays: [...prev.holidays, holiday] }));
+    showToast(`Holiday "${holiday.name}" added.`);
+  };
+
+  const handleDeleteHoliday = (id: string) => {
+    setWorkspace((prev) => ({ ...prev, holidays: prev.holidays.filter((h) => h.id !== id) }));
+    showToast('Holiday removed.', 'info');
+  };
+
+  const handleSaveCompliance = (item: ComplianceItem) => {
+    setWorkspace((prev) => ({ ...prev, complianceItems: [item, ...prev.complianceItems] }));
+    addAudit('CREATE', 'Compliance', `Scheduled filing "${item.title}" due ${item.dueDate}.`);
+    showToast('Compliance filing scheduled.');
+  };
+
+  const handleMarkComplianceFiled = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      complianceItems: prev.complianceItems.map((c) => (c.id === id ? { ...c, status: 'filed' } : c)),
+    }));
+    addAudit('APPROVE', 'Compliance', `Marked filing ${id} as filed.`);
+    showToast('Filing marked as completed.');
+  };
+
+  const handleDeleteCompliance = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      complianceItems: prev.complianceItems.filter((c) => c.id !== id),
+    }));
+    showToast('Compliance filing removed.', 'info');
+  };
+
+  const handleSaveAnnouncement = (announcement: CompanyAnnouncement) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      announcements: [announcement, ...prev.announcements],
+    }));
+    addAudit('CREATE', 'Announcement', `Published "${announcement.title}".`);
+    showToast('Announcement published.');
+  };
+
+  const handleTogglePinAnnouncement = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      announcements: prev.announcements.map((a) =>
+        a.id === id ? { ...a, pinned: !a.pinned } : a
+      ),
+    }));
+  };
+
+  const handleDeleteAnnouncement = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      announcements: prev.announcements.filter((a) => a.id !== id),
+    }));
+    showToast('Announcement deleted.', 'info');
+  };
+
+  const handleRunPayrollBatch = (payload: {
+    month: string;
+    paymentDate: string;
+    notes: string;
+    rows: ReturnType<typeof computePayrollRunRows>;
+  }) => {
+    const { month, paymentDate, notes, rows } = payload;
+    const runId = generateSafeId('run');
+    const totalGross = rows.reduce((s, r) => s + r.grossSalary, 0);
+    const totalDeductions = rows.reduce((s, r) => s + r.totalDeductions, 0);
+    const totalReimbursements = rows.reduce((s, r) => s + r.approvedReimbursements, 0);
+    const totalNet = rows.reduce((s, r) => s + r.netPayable, 0);
+
+    const newRun: PayrollRun = {
+      id: runId,
+      companyId: activeCompany.id,
+      month,
+      paymentDate,
+      currency: activeCompany.currency,
+      employeeCount: rows.length,
+      totalGross,
+      totalDeductions,
+      totalReimbursements,
+      totalNet,
+      status: 'disbursed',
+      notes: notes.trim() || undefined,
+      createdAt: new Date().toISOString(),
+      items: rows.map((r) => ({
+        employeeId: r.employee.id,
+        employeeCode: r.employee.employeeCode,
+        employeeName: r.employee.fullName,
+        department: r.employee.department,
+        grossSalary: r.grossSalary,
+        deductions: r.totalDeductions,
+        reimbursements: r.approvedReimbursements,
+        bonusAdjustment: r.bonusAdjustment,
+        netPayable: r.netPayable,
+      })),
+    };
+
+    const newSalaryRecords: SalaryRecord[] = rows.map((r) => ({
+      id: generateSafeId('sal'),
+      companyId: activeCompany.id,
+      employeeId: r.employee.id,
+      employeeName: r.employee.fullName,
+      month,
+      paymentDate,
+      currency: activeCompany.currency,
+      basic: r.employee.structure.basic,
+      hra: r.employee.structure.hra,
+      da: r.employee.structure.da,
+      specialAllowance: r.employee.structure.specialAllowance,
+      conveyance: r.employee.structure.conveyance,
+      medical: r.employee.structure.medical,
+      bonus: (r.employee.structure.bonus || 0) + r.bonusAdjustment,
+      overtimePay: Math.round(r.overtimeHours * (r.employee.structure.overtimeHourlyRate || 0)),
+      grossSalary: r.grossSalary,
+      pfEmployee: r.pfEmployee,
+      esiEmployee: r.esiEmployee,
+      professionalTax: r.professionalTax,
+      tds: r.tds,
+      loanEmi: r.loanEmi,
+      otherDeductions: r.otherDeductions,
+      totalDeductions: r.totalDeductions,
+      netPayable: r.netPayable,
+      workingDays: r.workingDays,
+      paidLeaves: r.paidLeaves,
+      unpaidLeaves: r.unpaidLeaves,
+      overtimeHours: r.overtimeHours,
+      status: 'paid',
+      note: notes.trim() || `Batch run ${month}`,
+    }));
+
+    const reimbursedIds = new Set(rows.flatMap((r) => r.reimbursementIds));
+    const loanIncrementIds = new Set(rows.flatMap((r) => r.linkedLoanIds));
+
+    setWorkspace((prev) => ({
+      ...prev,
+      payrollRuns: [newRun, ...prev.payrollRuns],
+      salaryHistory: [...newSalaryRecords, ...prev.salaryHistory],
+      reimbursements: prev.reimbursements.map((c) =>
+        reimbursedIds.has(c.id) ? { ...c, status: 'reimbursed' } : c
+      ),
+      loans: prev.loans.map((l) => {
+        if (!loanIncrementIds.has(l.id)) return l;
+        const nextPaid = Math.min(l.tenureMonths, l.paidInstallments + 1);
+        return {
+          ...l,
+          paidInstallments: nextPaid,
+          status: nextPaid >= l.tenureMonths ? 'closed' : l.status,
+        };
+      }),
+      notifications: [
+        {
+          id: generateSafeId('notif'),
+          title: `Payroll posted for ${month}`,
+          message: `Disbursed ${rows.length} employee record(s) via Payroll Run Center.`,
+          category: 'payroll',
+          date: paymentDate,
+          read: false,
+        },
+        ...prev.notifications,
+      ],
+    }));
+
+    addAudit('CREATE', 'Payroll Run', `Posted batch payroll for ${month} (${rows.length} employees).`);
+    showToast(`Payroll batch for ${month} posted (${rows.length} employees).`);
+  };
+
+  const handleDeletePayrollRun = (id: string) => {
+    setWorkspace((prev) => ({
+      ...prev,
+      payrollRuns: prev.payrollRuns.filter((r) => r.id !== id),
+    }));
+    showToast('Payroll batch summary removed.', 'info');
+  };
+
   const handleExportAllData = () => {
     const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -612,7 +1000,7 @@ function PayLedgerApp() {
     const fresh = createInitialWorkspaceState();
     setWorkspace(fresh);
     localStorage.removeItem(STORAGE_KEY);
-    showToast('Workspace reset to default sample data.', 'info');
+    showToast('Workspace reset to a clean zero-balance state.', 'info');
   };
 
   const handleSignOut = async () => {
@@ -796,7 +1184,25 @@ function PayLedgerApp() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline text-xs text-slate-400 mr-2 capitalize">
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Search workspace (Ctrl+K)"
+              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-400 hover:border-teal-600/40 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search...</span>
+              <span className="font-mono text-[10px] text-slate-400">Ctrl K</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label="Open workspace search"
+              className="sm:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <span className="hidden lg:inline text-xs text-slate-400 mr-1 capitalize">
               {workspace.selectedRole.replace('_', ' ')} view
             </span>
             <button
@@ -840,6 +1246,93 @@ function PayLedgerApp() {
               }
               onNavigate={navigate}
               onApprovePayroll={handleApprovePayroll}
+              companyOps={{
+                departmentsCount: companyDepartments.length,
+                payrollRunsCount: companyPayrollRuns.length,
+                pendingClaimsCount: companyReimbursements.filter((c) => c.status === 'submitted').length,
+                assetsCount: companyAssets.length,
+                compliancePendingCount: companyCompliance.filter((c) => c.status !== 'filed').length,
+                documentsCount: companyDocuments.length,
+                announcementsCount: companyAnnouncements.length,
+              }}
+            />
+          )}
+
+          {activeView === 'payroll_run' && (
+            <PayrollRunView
+              company={activeCompany}
+              employees={companyEmployees}
+              attendance={companyAttendance}
+              loans={companyLoans}
+              reimbursements={companyReimbursements}
+              payrollRuns={companyPayrollRuns}
+              onRunPayrollBatch={handleRunPayrollBatch}
+              onDeletePayrollRun={handleDeletePayrollRun}
+              onNavigate={navigate}
+            />
+          )}
+
+          {activeView === 'departments' && (
+            <DepartmentsView
+              company={activeCompany}
+              departments={companyDepartments}
+              employees={companyEmployees}
+              reimbursements={companyReimbursements}
+              onSaveDepartment={handleSaveDepartment}
+              onDeleteDepartment={handleDeleteDepartment}
+            />
+          )}
+
+          {activeView === 'reimbursements' && (
+            <ReimbursementsView
+              company={activeCompany}
+              employees={companyEmployees}
+              departments={companyDepartments}
+              claims={companyReimbursements}
+              onSaveClaim={handleSaveClaim}
+              onUpdateStatus={handleUpdateClaimStatus}
+              onDeleteClaim={handleDeleteClaim}
+            />
+          )}
+
+          {activeView === 'assets' && (
+            <AssetsView
+              company={activeCompany}
+              employees={companyEmployees}
+              departments={companyDepartments}
+              assets={companyAssets}
+              onSaveAsset={handleSaveAsset}
+              onDeleteAsset={handleDeleteAsset}
+            />
+          )}
+
+          {activeView === 'documents' && (
+            <DocumentsLettersView
+              company={activeCompany}
+              employees={companyEmployees}
+              documents={companyDocuments}
+              displayName={displayName}
+              onSaveDocument={handleSaveDocument}
+              onDeleteDocument={handleDeleteDocument}
+              onAcknowledgeDocument={handleAcknowledgeDocument}
+            />
+          )}
+
+          {activeView === 'hub' && (
+            <CompanyHubView
+              company={activeCompany}
+              displayName={displayName}
+              holidays={companyHolidays}
+              complianceItems={companyCompliance}
+              announcements={companyAnnouncements}
+              onSaveHoliday={handleSaveHoliday}
+              onDeleteHoliday={handleDeleteHoliday}
+              onSaveCompliance={handleSaveCompliance}
+              onMarkComplianceFiled={handleMarkComplianceFiled}
+              onDeleteCompliance={handleDeleteCompliance}
+              onSaveAnnouncement={handleSaveAnnouncement}
+              onTogglePinAnnouncement={handleTogglePinAnnouncement}
+              onDeleteAnnouncement={handleDeleteAnnouncement}
             />
           )}
 
@@ -1084,6 +1577,58 @@ function PayLedgerApp() {
       </Modal>
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        items={(() => {
+          const list: CommandItem[] = NAV_GROUPS.flatMap((g) =>
+            g.items.map((item) => ({
+              id: `nav_${item.id}`,
+              label: item.label,
+              group: g.label,
+              onSelect: () => navigate(item.id),
+            }))
+          );
+          for (const e of companyEmployees) {
+            list.push({
+              id: `emp_${e.id}`,
+              label: e.fullName,
+              subtitle: `${e.employeeCode} · ${e.department}`,
+              group: 'Employees',
+              onSelect: () => navigate('employees'),
+            });
+          }
+          for (const d of companyDepartments) {
+            list.push({
+              id: `dept_${d.id}`,
+              label: d.name,
+              subtitle: d.code,
+              group: 'Departments',
+              onSelect: () => navigate('departments'),
+            });
+          }
+          for (const a of companyAssets) {
+            list.push({
+              id: `ast_${a.id}`,
+              label: a.name,
+              subtitle: a.assetTag,
+              group: 'Assets',
+              onSelect: () => navigate('assets'),
+            });
+          }
+          for (const c of companyReimbursements) {
+            list.push({
+              id: `clm_${c.id}`,
+              label: c.title,
+              subtitle: c.employeeName,
+              group: 'Reimbursements',
+              onSelect: () => navigate('reimbursements'),
+            });
+          }
+          return list;
+        })()}
+      />
     </div>
   );
 }

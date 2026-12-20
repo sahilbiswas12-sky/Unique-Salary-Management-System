@@ -48,3 +48,13 @@ export function maskEmail(email: string): string {
   const visible = local.slice(0, 2);
   return `${visible}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`;
 }
+
+export function isSafeHttpUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}

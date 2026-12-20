@@ -38,6 +38,7 @@ export function DashboardView({
   onDismissOnboarding,
   onNavigate,
   onApprovePayroll,
+  companyOps,
 }: {
   company: CompanyProfile;
   employees: Employee[];
@@ -50,6 +51,15 @@ export function DashboardView({
   onDismissOnboarding: () => void;
   onNavigate: (view: string) => void;
   onApprovePayroll: (id: string) => void;
+  companyOps?: {
+    departmentsCount: number;
+    payrollRunsCount: number;
+    pendingClaimsCount: number;
+    assetsCount: number;
+    compliancePendingCount: number;
+    documentsCount: number;
+    announcementsCount: number;
+  };
 }) {
   const currency: CurrencyCode = company.currency;
 
@@ -610,6 +620,53 @@ export function DashboardView({
           </div>
         </Panel>
       </div>
+
+      {companyOps && (
+        <Panel className="p-5">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Company Operations
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Live modules for running your organization end to end.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('payroll_run')}
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Open Payroll Run →
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Departments', value: companyOps.departmentsCount, meta: 'Cost centers', view: 'departments' },
+              { label: 'Payroll Runs', value: companyOps.payrollRunsCount, meta: 'Posted batches', view: 'payroll_run' },
+              { label: 'Pending Claims', value: companyOps.pendingClaimsCount, meta: 'Awaiting review', view: 'reimbursements' },
+              { label: 'Assets', value: companyOps.assetsCount, meta: 'Tracked items', view: 'assets' },
+              { label: 'Compliance', value: companyOps.compliancePendingCount, meta: 'Open filings', view: 'hub' },
+              { label: 'Documents', value: companyOps.documentsCount, meta: `${companyOps.announcementsCount} updates`, view: 'documents' },
+            ].map((tile) => (
+              <button
+                key={tile.label}
+                type="button"
+                onClick={() => onNavigate(tile.view)}
+                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-teal-600/50 dark:hover:border-teal-500/50 transition-colors cursor-pointer"
+              >
+                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  {tile.label}
+                </div>
+                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-slate-900 dark:text-slate-50">
+                  {tile.value}
+                </div>
+                <div className="mt-0.5 text-[11px] text-slate-400 truncate">{tile.meta}</div>
+              </button>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   );
 }
