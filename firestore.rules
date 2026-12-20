@@ -1,0 +1,237 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'sahilbiswas890@gmail.com'
+      );
+    }
+
+    function isValidCurrency(c) {
+      return c in ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'];
+    }
+
+    function isValidRole(r) {
+      return r in ['admin', 'hr_manager', 'accountant', 'employee'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'twoFactorEnabled', 'sessionTimeoutMinutes', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isValidRole(data.role)
+        && (!('twoFactorEnabled' in data) || data.twoFactorEnabled is bool)
+        && (!('sessionTimeoutMinutes' in data) || (data.sessionTimeoutMinutes is number && data.sessionTimeoutMinutes >= 5 && data.sessionTimeoutMinutes <= 1440));
+    }
+
+    function isValidSalaryRecord(data, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'employeeName', 'month', 'currency', 'grossSalary', 'totalDeductions', 'netPayable', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.month is string && data.month.size() == 7 && data.month.matches('^\\d{4}-\\d{2}$')
+        && isValidCurrency(data.currency)
+        && data.grossSalary is number && data.grossSalary >= 0 && data.grossSalary <= 1000000000
+        && data.totalDeductions is number && data.totalDeductions >= 0 && data.totalDeductions <= 1000000000
+        && data.netPayable is number && data.netPayable >= 0 && data.netPayable <= 1000000000
+        && data.status in ['paid', 'pending', 'processing'];
+    }
+
+    function isValidEmployeeRecord(data, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'employeeCode', 'fullName', 'department', 'designation', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.employeeCode is string && data.employeeCode.size() >= 1 && data.employeeCode.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 80
+        && data.designation is string && data.designation.size() >= 1 && data.designation.size() <= 100
+        && data.status in ['active', 'on_leave', 'probation', 'inactive']
+        && (!('bankAccountLast4' in data) || (data.bankAccountLast4 is string && data.bankAccountLast4.size() <= 4));
+    }
+
+    function isValidExpenseEntry(data, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'category', 'amount', 'date', 'currency', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.date is string && data.date.size() >= 8 && data.date.size() <= 20
+        && isValidCurrency(data.currency);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.keys().hasAll(['id', 'ownerId', 'action', 'entity', 'summary', 'severity', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 40
+        && data.entity is string && data.entity.size() >= 1 && data.entity.size() <= 60
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.severity in ['info', 'warning', 'critical'];
+    }
+
+    function isValidWorkspaceMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'activeCompanyId', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.activeCompanyId is string && data.activeCompanyId.size() >= 1 && data.activeCompanyId.size() <= 128;
+    }
+
+    // Read-only admins marker collection
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Private user profiles (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerified()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && (incoming().role == 'employee' || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerified()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'twoFactorEnabled', 'sessionTimeoutMinutes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // Salary history records
+      match /salaryRecords/{recordId} {
+        allow get: if isValidId(userId) && isValidId(recordId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(recordId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidSalaryRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(recordId)
+          && isVerified()
+          && isValidSalaryRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(recordId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      // Employee records
+      match /employees/{employeeId} {
+        allow get: if isValidId(userId) && isValidId(employeeId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(employeeId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidEmployeeRecord(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(employeeId)
+          && isVerified()
+          && isValidEmployeeRecord(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(employeeId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      // Expense entries
+      match /expenses/{expenseId} {
+        allow get: if isValidId(userId) && isValidId(expenseId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(expenseId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidExpenseEntry(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(expenseId)
+          && isVerified()
+          && isValidExpenseEntry(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(expenseId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      // Append-only audit logs (immutable after create)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (isOwner(userId) || isAdmin()) && resource.data.ownerId == userId;
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidAuditLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+
+      // Workspace metadata
+      match /workspaceMeta/{metaId} {
+        allow get: if isValidId(userId) && isValidId(metaId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(userId) && isValidId(metaId)
+          && isVerified()
+          && isOwner(userId)
+          && isValidWorkspaceMeta(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(metaId) && isVerified() && isOwner(userId);
+      }
+    }
+  }
+}

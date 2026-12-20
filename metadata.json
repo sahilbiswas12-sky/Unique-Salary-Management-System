@@ -1,0 +1,6 @@
+{
+  "name": "PayLedger",
+  "description": "Precision payroll, salary calculation, Indian tax planning, payslip generation, employee management, loan tracking, and personal finance platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
