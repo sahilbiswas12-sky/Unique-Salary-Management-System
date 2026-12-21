@@ -191,7 +191,7 @@ export function ExpensesSavingsView({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatMetric index={0} label="Monthly Take-Home" value={formatCurrency(calc.netPayable, company.currency)} />
         <StatMetric index={1} label="Logged Monthly Expenses" value={formatCurrency(totalExpenses, company.currency)} tone="warning" />
         <StatMetric

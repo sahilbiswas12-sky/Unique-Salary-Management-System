@@ -138,7 +138,7 @@ export function AssistantView({
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <Panel className="lg:col-span-8 flex flex-col h-[580px] overflow-hidden">
+        <Panel className="lg:col-span-8 flex flex-col h-[min(68dvh,560px)] sm:h-[580px] overflow-hidden">
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {messages.map((m) => (
               <div

@@ -177,7 +177,7 @@ export function DocumentsLettersView({
         title="HR Letters & Document Vault"
         description="Generate branded offer, appointment, increment, confirmation, and relieving PDFs, and maintain a versioned company policy repository."
         actions={
-          <div className="flex items-center gap-1 p-1 bg-slate-900/60 backdrop-blur-sm rounded-lg border border-white/15">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900/65 backdrop-blur-sm rounded-lg border border-white/15 w-full sm:w-fit">
             <button
               type="button"
               onClick={() => setTab('letters')}

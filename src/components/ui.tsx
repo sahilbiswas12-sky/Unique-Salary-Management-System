@@ -11,13 +11,13 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-6 border-b border-slate-200 dark:border-slate-800">
+    <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-end sm:justify-between pb-4 sm:pb-6 border-b border-slate-200 dark:border-slate-800">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-50 break-words">
           {title}
         </h1>
         {description && (
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
+          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
             {description}
           </p>
         )}
@@ -63,14 +63,14 @@ export function HeroBanner({
   meta?: React.ReactNode;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[176px] flex items-center group">
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[148px] sm:min-h-[176px] flex items-center group">
       <img
         src={imageSrc}
         alt={imageAlt}
         referrerPolicy="no-referrer"
         className="absolute inset-0 w-full h-full object-cover opacity-85 wb-hero-motion"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/94 via-slate-950/78 to-slate-950/32" />
+      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/95 via-slate-950/86 to-slate-950/55 sm:via-slate-950/76 sm:to-slate-950/32" />
       <svg
         className="absolute inset-y-0 right-0 h-full w-1/2 opacity-[0.09] pointer-events-none hidden md:block"
         viewBox="0 0 400 200"
@@ -86,18 +86,18 @@ export function HeroBanner({
         <circle cx="340" cy="100" r="78" fill="none" stroke="currentColor" strokeWidth="0.8" className="text-teal-300" />
         <circle cx="340" cy="100" r="118" fill="none" stroke="currentColor" strokeWidth="0.6" className="text-slate-300" />
       </svg>
-      <div className="relative z-10 w-full px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 text-white">
+      <div className="relative z-10 w-full px-4 py-5 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 text-white">
         <div className="max-w-xl min-w-0">
-          <div className="text-[11px] font-medium tracking-wide text-teal-300">{kicker}</div>
-          <h1 className="mt-1 font-display text-2xl sm:text-[28px] font-semibold tracking-tight leading-tight text-balance">
+          <div className="text-[11px] font-medium tracking-wide text-teal-300 break-words">{kicker}</div>
+          <h1 className="mt-1 font-display text-[22px] sm:text-[28px] font-semibold tracking-tight leading-tight text-balance">
             {title}
           </h1>
-          <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="mt-1.5 text-xs sm:text-sm text-slate-200 sm:text-slate-300 leading-relaxed">
             {description}
           </p>
-          {meta && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">{meta}</div>}
+          {meta && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-slate-200/90 sm:text-slate-300">{meta}</div>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">{actions}</div>}
       </div>
     </div>
   );
@@ -257,14 +257,16 @@ export function StatMetric({
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={interactive ? (e) => e.key === 'Enter' && onClick?.() : undefined}
       style={staggerStyle}
-      className={`wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between ${
+      className={`wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 flex flex-col justify-between min-w-0 ${
         interactive ? 'cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:shadow-sm' : ''
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</span>
-          <div className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums font-mono ${valueTone}`}>
+      <div className="flex items-start justify-between gap-2 min-w-0">
+        <div className="min-w-0 flex-1">
+          <span className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug block">
+            {label}
+          </span>
+          <div className={`mt-1.5 sm:mt-2 text-lg sm:text-2xl font-semibold tracking-tight tabular-nums font-mono leading-tight break-words ${valueTone}`}>
             {value}
           </div>
         </div>
@@ -275,7 +277,7 @@ export function StatMetric({
         )}
       </div>
       {meta && (
-        <span className="mt-2 text-xs text-slate-500 dark:text-slate-400 truncate">
+        <span className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-2 sm:truncate">
           {meta}
         </span>
       )}
@@ -386,17 +388,17 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="wb-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[3px]"
+      className="wb-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`wb-modal-panel w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden`}
+        className={`wb-modal-panel w-full ${maxWidth} max-h-[92dvh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-slate-800">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">{title}</h2>
+        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-50">{title}</h2>
             {description && (
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
             )}
@@ -405,12 +407,12 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-6 py-5 overflow-y-auto flex-1">{children}</div>
+        <div className="px-4 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1">{children}</div>
       </div>
     </div>
   );
@@ -521,7 +523,7 @@ export function EmptyState({
   illustration?: IllustrationKind;
 }) {
   return (
-    <div className="py-12 px-6 text-center wb-view-enter">
+    <div className="py-8 px-4 sm:py-12 sm:px-6 text-center wb-view-enter">
       <EmptyIllustration kind={illustration} />
       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
@@ -561,7 +563,7 @@ export function ToastBanner({
 
   return (
     <div
-      className={`wb-toast-enter fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg max-w-sm ${color}`}
+      className={`wb-toast-enter fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg sm:max-w-sm ${color}`}
       role="status"
       aria-live="polite"
     >

@@ -190,7 +190,7 @@ export function DepartmentsView({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatMetric
           index={0}
           label="Departments"
@@ -343,23 +343,23 @@ export function DepartmentsView({
                   )}
 
                   <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <div className="grid grid-cols-3 gap-2">
-                      <div>
+                    <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+                      <div className="min-w-0">
                         <div className="text-slate-400">Budget</div>
-                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                          {formatCurrency(r.department.annualBudget, company.currency)}
+                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100 break-words">
+                          {formatCurrency(r.department.annualBudget, company.currency, { compact: true })}
                         </div>
                       </div>
-                      <div className="text-center">
+                      <div className="min-w-0 min-[420px]:text-center">
                         <div className="text-slate-400">Avg / Head</div>
-                        <div className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300">
-                          {formatCurrency(avgPayrollPerHead, company.currency)}
+                        <div className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300 break-words">
+                          {formatCurrency(avgPayrollPerHead, company.currency, { compact: true })}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="min-w-0 min-[420px]:text-right">
                         <div className="text-slate-400">Committed</div>
-                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                          {formatCurrency(r.totalCommittedAnnual, company.currency)}
+                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100 break-words">
+                          {formatCurrency(r.totalCommittedAnnual, company.currency, { compact: true })}
                         </div>
                       </div>
                     </div>

@@ -225,7 +225,7 @@ export function CompanyHubView({
         title="Company Hub & Compliance"
         description="Manage statutory filing deadlines, the corporate holiday calendar, and internal company announcements from one governance console."
         actions={
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900/60 backdrop-blur-sm rounded-lg border border-white/15">
+          <div className="grid grid-cols-1 min-[420px]:flex min-[420px]:flex-wrap items-center gap-1 p-1 bg-slate-900/65 backdrop-blur-sm rounded-lg border border-white/15 w-full sm:w-fit">
             {(
               [
                 { id: 'compliance', label: `Compliance (${complianceItems.length})` },
@@ -237,7 +237,7 @@ export function CompanyHubView({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap text-center cursor-pointer ${
                   tab === t.id
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-200 hover:text-white'
@@ -252,7 +252,7 @@ export function CompanyHubView({
 
       {tab === 'compliance' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <StatMetric label="Total Filings" value={String(compSummary.total)} meta="Statutory & audit tracker" />
             <StatMetric
               label="Overdue Deadlines"
@@ -280,7 +280,7 @@ export function CompanyHubView({
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Statutory Compliance Calendar
                 </h2>
-                <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                <div className="flex flex-wrap items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
                   {(['all', 'upcoming', 'overdue', 'filed'] as const).map((st) => (
                     <button
                       key={st}
@@ -410,11 +410,11 @@ export function CompanyHubView({
 
       {tab === 'holidays' && (
         <Panel>
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Corporate Holiday Calendar
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {holidays.length > 0 && (
                 <Button
                   size="sm"
@@ -481,7 +481,7 @@ export function CompanyHubView({
 
       {tab === 'announcements' && (
         <Panel>
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Internal Announcements Board
             </h2>

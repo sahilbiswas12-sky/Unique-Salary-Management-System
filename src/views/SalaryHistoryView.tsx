@@ -224,7 +224,7 @@ export function SalaryHistoryView({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatMetric index={0} label="Total Gross Recorded" value={formatCurrency(totalGross, company.currency)} meta={fmtDelta(variance.grossDeltaPercent)} />
         <StatMetric index={1} label="Total Net Disbursed" value={formatCurrency(totalNet, company.currency)} meta={fmtDelta(variance.netDeltaPercent)} tone="positive" />
         <StatMetric index={2} label="Average Net / Record" value={formatCurrency(avgNet, company.currency)} meta={variance.previousMonth ? `Ded. Δ ${fmtDelta(variance.deductionDeltaPercent)}` : undefined} />

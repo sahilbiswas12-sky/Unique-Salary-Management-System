@@ -194,7 +194,7 @@ export function AttendanceView({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatMetric index={0} label="Average Attendance" value={`${avgPresence}%`} tone="positive" />
         <StatMetric index={1} label="Total Paid Leaves" value={`${totalPaid} days`} />
         <StatMetric index={2} label="Total Unpaid Leaves (LOP)" value={`${totalUnpaid} days`} tone={totalUnpaid > 0 ? 'warning' : 'neutral'} />

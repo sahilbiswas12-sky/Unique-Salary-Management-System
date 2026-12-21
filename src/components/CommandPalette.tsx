@@ -65,7 +65,7 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-slate-950/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh] sm:pt-[12vh] px-3 sm:px-4 bg-slate-950/55 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Global workspace search"
@@ -131,7 +131,7 @@ export function CommandPalette({
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="hidden sm:flex px-4 py-2 border-t border-slate-100 dark:border-slate-800 items-center justify-between text-[11px] text-slate-400">
           <span>Use ↑ ↓ to navigate · Enter to open</span>
           <span>Esc to close</span>
         </div>

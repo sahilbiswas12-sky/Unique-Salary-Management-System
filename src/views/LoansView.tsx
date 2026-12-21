@@ -280,10 +280,10 @@ export function LoansView({
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       Total payable {formatCurrency(activeSelected.summary.totalPayable, activeSelected.loan.currency)} over {activeSelected.loan.tenureMonths} installments.
                     </p>
-                    <div className="mt-3 flex gap-4 text-xs">
+                    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
                       {pieData.map((d) => (
                         <div key={d.name} className="flex items-center gap-2">
-                          <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: d.color }} />
+                          <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: d.color }} />
                           <span className="text-slate-600 dark:text-slate-300">{d.name}:</span>
                           <span className="font-mono tabular-nums font-medium">{formatCurrency(d.value, activeSelected.loan.currency)}</span>
                         </div>
@@ -319,7 +319,7 @@ export function LoansView({
                           Model extra monthly payments or a one-time principal reduction.
                         </p>
                       </div>
-                      <div className="flex items-center gap-4 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                         <div>
                           <span className="text-slate-400">Months saved:</span>{' '}
                           <span className="font-mono font-semibold text-teal-700 dark:text-teal-400 tabular-nums">

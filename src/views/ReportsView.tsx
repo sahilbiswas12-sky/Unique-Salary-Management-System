@@ -209,9 +209,7 @@ export function ReportsView({
         meta={
           <>
             <span>{salaryHistory.length} salary records</span>
-            <span>·</span>
             <span>{employees.length} employee profiles</span>
-            <span>·</span>
             <span>{netRetentionPct}% net take-home ratio</span>
           </>
         }
@@ -230,21 +228,25 @@ export function ReportsView({
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatMetric label="Total Payroll Gross" value={formatCurrency(totalGross, company.currency)} />
-        <StatMetric label="Total Statutory & Loan Ded." value={formatCurrency(totalDed, company.currency)} tone="warning" />
+        <StatMetric label="Statutory & Loan Ded." value={formatCurrency(totalDed, company.currency)} tone="warning" />
         <StatMetric label="Total PF Collected" value={formatCurrency(totalPf, company.currency)} />
-        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Net Take-Home Ratio</span>
-            <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums font-mono text-teal-700 dark:text-teal-400">
+        <div className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug block">
+              Net Take-Home Ratio
+            </span>
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-semibold tracking-tight tabular-nums font-mono text-teal-700 dark:text-teal-400 leading-tight">
               {netRetentionPct}%
             </div>
-            <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400 truncate">
+            <span className="mt-1 block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
               TDS: {formatCurrency(totalTds, company.currency)}
             </span>
           </div>
-          <ProgressRing percent={netRetentionPct} size={56} stroke={6} color="#0F766E" />
+          <div className="hidden min-[380px]:block">
+            <ProgressRing percent={netRetentionPct} size={48} stroke={5} color="#0F766E" />
+          </div>
         </div>
       </div>
 
@@ -368,8 +370,8 @@ export function ReportsView({
               Share of cumulative net payroll disbursed per department.
             </p>
             {deptMixData.length > 0 ? (
-              <div className="h-[220px] grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                <div className="sm:col-span-7 h-full">
+              <div className="min-h-[260px] sm:h-[220px] grid grid-cols-1 sm:grid-cols-12 items-center gap-4 sm:gap-2">
+                <div className="sm:col-span-7 h-[180px] sm:h-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie data={deptMixData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2} stroke="none">
@@ -404,10 +406,11 @@ export function ReportsView({
 
       {/* Employee-wise Summary */}
       <Panel className="overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="px-4 sm:px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             Employee-Wise Payroll Summary ({employees.length} profiles)
           </h2>
+          <span className="text-[11px] text-slate-400 sm:hidden">Swipe table →</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">

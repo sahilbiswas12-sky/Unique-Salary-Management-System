@@ -212,40 +212,40 @@ export function PayslipView({
           </div>
 
           {/* Employee Metadata Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 text-xs pb-6 border-b border-slate-200">
-            <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 sm:gap-y-4 text-xs pb-6 border-b border-slate-200">
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Employee Name</div>
               <div className="mt-0.5 font-semibold text-slate-900">{employee.fullName}</div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Employee ID</div>
               <div className="mt-0.5 font-mono font-medium text-slate-900">{employee.employeeCode}</div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Department</div>
               <div className="mt-0.5 font-medium text-slate-900">{employee.department}</div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Designation</div>
               <div className="mt-0.5 font-medium text-slate-900">{employee.designation}</div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Joining Date</div>
               <div className="mt-0.5 font-mono text-slate-900">{employee.joiningDate}</div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Bank Account</div>
               <div className="mt-0.5 font-mono text-slate-900">
                 {employee.bankName} · ••••{employee.bankAccountLast4}
               </div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">PAN / UAN</div>
               <div className="mt-0.5 font-mono text-slate-900">
                 {employee.panMasked} · {employee.uanMasked}
               </div>
             </div>
-            <div>
+            <div className="min-w-0 break-words">
               <div className="text-slate-400">Attendance Summary</div>
               <div className="mt-0.5 font-mono text-slate-900 tabular-nums">
                 {calc.payableDays}/{s.workingDaysPerMonth}d · {s.paidLeaves}P · {s.unpaidLeaves}U · {s.overtimeHours}h OT

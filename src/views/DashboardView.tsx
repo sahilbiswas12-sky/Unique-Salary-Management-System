@@ -263,9 +263,7 @@ export function DashboardView({
         meta={
           <>
             <span>Payroll cycle day {company.payrollDay}</span>
-            <span aria-hidden="true">·</span>
             <span>{employees.length} active profiles</span>
-            <span aria-hidden="true">·</span>
             <span>{currency} ledger</span>
           </>
         }
@@ -338,7 +336,7 @@ export function DashboardView({
       )}
 
       {/* KPI Row with Micro Sparklines — Clickable to jump & edit */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <StatMetric
           index={0}
           label="Monthly Net Take-Home"
@@ -358,7 +356,7 @@ export function DashboardView({
         />
         <StatMetric
           index={2}
-          label="Monthly Total Deductions"
+          label="Monthly Deductions"
           value={formatCurrency(calc.totalDeductions, currency)}
           meta={`PF ${formatCurrency(calc.pfEmployee, currency)} · TDS ${formatCurrency(calc.monthlyTds, currency)}`}
           tone="warning"
@@ -374,7 +372,7 @@ export function DashboardView({
         />
         <StatMetric
           index={4}
-          label="Pending Payroll Payments"
+          label="Pending Payroll"
           value={formatCurrency(pendingPayments, currency)}
           meta={`${pendingList.length} batch item${pendingList.length === 1 ? '' : 's'} · ${employees.length} staff`}
           tone={pendingList.length > 0 ? 'warning' : 'neutral'}
@@ -386,28 +384,30 @@ export function DashboardView({
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && onNavigate('expenses')}
           style={{ '--wb-i': 5 } as React.CSSProperties}
-          className="wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:shadow-sm"
+          className="wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 sm:p-5 flex items-center justify-between gap-2 sm:gap-4 cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:shadow-sm min-w-0"
         >
-          <div className="min-w-0">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Bonuses & Goal Savings
+          <div className="min-w-0 flex-1">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug block">
+              Bonuses & Savings
             </span>
-            <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums font-mono text-slate-900 dark:text-slate-50">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-2xl font-semibold tracking-tight tabular-nums font-mono text-slate-900 dark:text-slate-50 leading-tight break-words">
               {formatCurrency(totalBonus, currency)}
             </div>
-            <span className="mt-2 block text-xs text-slate-500 dark:text-slate-400 truncate">
+            <span className="mt-1.5 sm:mt-2 block text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-snug line-clamp-2 sm:truncate">
               Saved {formatCurrency(totalSavingsCurrent, currency)} of {formatCurrency(totalSavingsTarget, currency)}
             </span>
           </div>
-          <ProgressRing percent={savingsProgress} size={58} stroke={5} />
+          <div className="hidden min-[380px]:block">
+            <ProgressRing percent={savingsProgress} size={48} stroke={4.5} />
+          </div>
         </div>
       </div>
 
       {/* Charts Grid: Trend AreaChart + Deductions Donut Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Panel className="lg:col-span-8 p-5">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
+        <Panel className="lg:col-span-8 p-4 sm:p-5">
+          <div className="flex items-start sm:items-center justify-between gap-3 mb-4">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Payroll & Income Trend
               </h2>
@@ -418,7 +418,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('history')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               Edit history <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -742,7 +742,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('hub')}
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               Manage filings
             </button>
@@ -784,7 +784,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate('hub')}
-              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
             >
               Open board
             </button>
