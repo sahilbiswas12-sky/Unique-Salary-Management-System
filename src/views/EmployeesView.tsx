@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Download, LayoutGrid, List, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import {
   CompanyProfile,
+  Department,
   Employee,
   EmploymentStatus,
   IndianState,
@@ -10,16 +11,18 @@ import {
   UserRole,
 } from '../types';
 import { calculateSalary, formatCurrency } from '../utils/payroll';
-import { DEFAULT_STRUCTURE } from '../data/seed';
+import { applySalaryCtcPreset, computeOrgChartGroups, CTC_PRESETS, CtcPresetId } from '../utils/enterprise';
+import { exportToCsv } from '../utils/exports';
+import { DEFAULT_STRUCTURE, PEOPLE_ORG_GRAPHIC_URL } from '../data/seed';
 import { generateSafeId, sanitizeText } from '../utils/validation';
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   Field,
+  HeroBanner,
   inputClassName,
   Modal,
-  PageHeader,
   Panel,
   StatusText,
 } from '../components/ui';
@@ -32,24 +35,33 @@ const STATES: IndianState[] = [
 export function EmployeesView({
   company,
   employees,
+  departments = [],
   onSaveEmployee,
   onDeleteEmployee,
   onOpenPayslip,
 }: {
   company: CompanyProfile;
   employees: Employee[];
+  departments?: Department[];
   onSaveEmployee: (emp: Employee, isNew: boolean) => void;
   onDeleteEmployee: (id: string) => void;
   onOpenPayslip: () => void;
 }) {
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [viewMode, setViewMode] = useState<'directory' | 'org'>('directory');
   const [editing, setEditing] = useState<{ emp: Employee; isNew: boolean } | null>(null);
+  const [ctcInput, setCtcInput] = useState('');
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const departments = useMemo(
-    () => Array.from(new Set(employees.map((e) => e.department))),
-    [employees]
+  const departmentNames = useMemo(
+    () => Array.from(new Set([...departments.map((d) => d.name), ...employees.map((e) => e.department)].filter(Boolean))),
+    [departments, employees]
+  );
+
+  const orgChart = useMemo(
+    () => computeOrgChartGroups(departments, employees),
+    [departments, employees]
   );
 
   const filtered = useMemo(() => {
@@ -146,51 +158,258 @@ export function EmployeesView({
     setEditing(null);
   };
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      ['Code', 'Full Name', 'Email', 'Department', 'Designation', 'Role', 'Status', 'Joining Date', 'Bank', 'Account (Masked)', 'Monthly Gross', 'Est. Net'],
+      filtered.map((emp) => {
+        const calc = calculateSalary(emp.structure);
+        return [
+          emp.employeeCode,
+          emp.fullName,
+          emp.email,
+          emp.department,
+          emp.designation,
+          emp.role,
+          emp.status,
+          emp.joiningDate,
+          emp.bankName,
+          `XXXX${emp.bankAccountLast4}`,
+          calc.grossSalary,
+          calc.netPayable,
+        ];
+      }),
+      `${company.name.replace(/\s+/g, '_')}_Employees.csv`
+    );
+  };
+
+  const applyPresetToEditing = (preset: CtcPresetId) => {
+    if (!editing) return;
+    const annualCtc = Math.max(0, Number(ctcInput) || 0);
+    if (annualCtc <= 0) return;
+    setEditing({
+      ...editing,
+      emp: {
+        ...editing.emp,
+        structure: applySalaryCtcPreset(editing.emp.structure, annualCtc, preset),
+      },
+    });
+  };
+
+  const totalMonthlyPayroll = useMemo(
+    () => employees.reduce((sum, emp) => sum + calculateSalary(emp.structure).grossSalary, 0),
+    [employees]
+  );
+
   return (
     <div className="space-y-6">
-      <PageHeader
+      <HeroBanner
+        imageSrc={PEOPLE_ORG_GRAPHIC_URL}
+        imageAlt="Modern corporate organizational architecture"
+        kicker={`${company.name} · Workforce Directory`}
         title="Employee Management"
-        description={`${employees.length} profiles under ${company.name}. Edit any profile, salary structure, role, or masked bank details.`}
+        description={`${employees.length} profile${employees.length === 1 ? '' : 's'} · ${formatCurrency(totalMonthlyPayroll, company.currency)} monthly gross commitment. Manage profiles, org chart reporting, and salary structures.`}
         actions={
-          <Button variant="primary" onClick={openNew}>
-            <Plus className="w-4 h-4" />
-            <span>Add Employee</span>
-          </Button>
+          <>
+            {employees.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={handleExportCsv}>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </Button>
+            )}
+            <Button variant="primary" size="sm" onClick={() => { setCtcInput(''); openNew(); }}>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Employee</span>
+            </Button>
+          </>
         }
       />
 
       <Panel className="overflow-hidden">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              aria-label="Search employees"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, code, or role..."
-              className={`${inputClassName} pl-9`}
-            />
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div className="flex flex-col sm:flex-row gap-3 flex-1">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                aria-label="Search employees"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, code, or role..."
+                className={`${inputClassName} pl-9`}
+              />
+            </div>
+            <select
+              aria-label="Filter by department"
+              value={deptFilter}
+              onChange={(e) => setDeptFilter(e.target.value)}
+              className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[40px]"
+            >
+              <option value="all">All Departments</option>
+              {departmentNames.map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
           </div>
-          <select
-            aria-label="Filter by department"
-            value={deptFilter}
-            onChange={(e) => setDeptFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 min-h-[40px]"
-          >
-            <option value="all">All Departments</option>
-            {departments.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
+          <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-900 self-start lg:self-auto">
+            <button
+              type="button"
+              onClick={() => setViewMode('directory')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                viewMode === 'directory'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              Directory
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('org')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                viewMode === 'org'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Org Chart
+            </button>
+          </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {viewMode === 'org' ? (
+          employees.length === 0 ? (
+            <EmptyState
+              illustration="people"
+              title="Your org chart is empty"
+              description="Add departments and employee profiles to visualize reporting structure, team heads, and monthly payroll per team."
+              actionLabel="Add Employee"
+              onAction={() => { setCtcInput(''); openNew(); }}
+            />
+          ) : (
+            <div className="p-5 space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {orgChart.groups.map((group, idx) => (
+                  <div
+                    key={group.id}
+                    style={{ '--wb-i': idx } as React.CSSProperties}
+                    className="wb-stagger wb-card-hover rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+                          <Building2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                          <span>{group.code}{group.costCenter ? ` · ${group.costCenter}` : ''}</span>
+                        </div>
+                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                          {group.name}
+                        </h3>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-[10px] text-slate-400">Monthly Gross</div>
+                        <div className="text-xs font-mono font-semibold tabular-nums text-teal-700 dark:text-teal-400">
+                          {formatCurrency(group.monthlyPayroll, company.currency)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {group.head ? (
+                      <div className="rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-teal-700 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                            {group.head.fullName.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {group.head.fullName}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              Head · {group.head.designation}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { setCtcInput(''); setEditing({ emp: { ...group.head!, structure: { ...group.head!.structure } }, isNew: false }); }}
+                          aria-label={`Edit ${group.head.fullName}`}
+                          className="p-1 text-slate-400 hover:text-teal-700 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-slate-400 italic py-1">No department head assigned</div>
+                    )}
+
+                    {group.members.length > 0 && (
+                      <div className="pl-3 border-l border-slate-200 dark:border-slate-700 space-y-1.5">
+                        {group.members.map((m) => (
+                          <div
+                            key={m.id}
+                            className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 hover:bg-white dark:hover:bg-slate-900 transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                                {m.fullName}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate">
+                                {m.designation}
+                              </div>
+                            </div>
+                            <span className="text-[11px] font-mono text-slate-500 shrink-0 tabular-nums">
+                              {formatCurrency(calculateSalary(m.structure).grossSalary, m.currency)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {orgChart.unassigned.length > 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <Users className="w-4 h-4 text-slate-400" />
+                    <span>Unmapped to a formal Department ({orgChart.unassigned.length})</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {orgChart.unassigned.map((emp) => (
+                      <div
+                        key={emp.id}
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-slate-900 dark:text-slate-100 truncate">
+                            {emp.fullName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            {emp.designation}{emp.department ? ` · ${emp.department}` : ''}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { setCtcInput(''); setEditing({ emp: { ...emp, structure: { ...emp.structure } }, isNew: false }); }}
+                          aria-label={`Edit employee ${emp.fullName}`}
+                          className="p-1 text-slate-400 hover:text-teal-700 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )
+        ) : filtered.length === 0 ? (
           <EmptyState
+            illustration="people"
             title={employees.length === 0 ? 'No employees added yet' : 'No employees match your filter'}
             description="Add an employee profile to configure salary structures, attendance, and PDF payslips."
             actionLabel="Add Employee"
-            onAction={openNew}
+            onAction={() => { setCtcInput(''); openNew(); }}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -354,9 +573,33 @@ export function EmployeesView({
               </Field>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
-              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-3">
-                Salary Structure ({editing.emp.currency})
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  Salary Structure ({editing.emp.currency})
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Quick-fill annual CTC"
+                    value={ctcInput}
+                    onChange={(e) => setCtcInput(e.target.value)}
+                    placeholder="Annual CTC"
+                    className="w-28 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] font-mono text-slate-900 dark:text-slate-100"
+                  />
+                  {CTC_PRESETS.slice(0, 3).map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyPresetToEditing(preset.id)}
+                      title={preset.description}
+                      className="rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:border-teal-600 hover:text-teal-700 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Field label="Basic" htmlFor="es-basic"><input id="es-basic" type="number" min={0} value={editing.emp.structure.basic} onChange={(e) => updateStructureNum('basic', e.target.value)} className={`${inputClassName} font-mono tabular-nums`} /></Field>

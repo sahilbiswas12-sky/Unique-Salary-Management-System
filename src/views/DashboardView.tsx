@@ -11,20 +11,26 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import { ArrowRight, Check, Pencil, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Circle, Pencil, X } from 'lucide-react';
 import {
+  AttendanceEntry,
+  CompanyAnnouncement,
   CompanyProfile,
+  ComplianceItem,
   CurrencyCode,
+  Department,
   Employee,
   ExpenseEntry,
   LoanRecord,
+  PayrollRun,
   SalaryCalculationResult,
   SalaryRecord,
   SavingsGoal,
 } from '../types';
 import { DASHBOARD_HERO_URL } from '../data/seed';
 import { formatCurrency, getLoanSummary } from '../utils/payroll';
-import { Button, HeroBanner, Panel, ProgressRing, StatMetric, StatusText } from '../components/ui';
+import { computeCompanySetupChecklist } from '../utils/enterprise';
+import { Button, EmptyIllustration, HeroBanner, Panel, ProgressRing, StatMetric, StatusText } from '../components/ui';
 
 export function DashboardView({
   company,
@@ -39,6 +45,11 @@ export function DashboardView({
   onNavigate,
   onApprovePayroll,
   companyOps,
+  departments = [],
+  attendance = [],
+  payrollRuns = [],
+  complianceItems = [],
+  announcements = [],
 }: {
   company: CompanyProfile;
   employees: Employee[];
@@ -51,6 +62,11 @@ export function DashboardView({
   onDismissOnboarding: () => void;
   onNavigate: (view: string) => void;
   onApprovePayroll: (id: string) => void;
+  departments?: Department[];
+  attendance?: AttendanceEntry[];
+  payrollRuns?: PayrollRun[];
+  complianceItems?: ComplianceItem[];
+  announcements?: CompanyAnnouncement[];
   companyOps?: {
     departmentsCount: number;
     payrollRunsCount: number;
@@ -62,6 +78,36 @@ export function DashboardView({
   };
 }) {
   const currency: CurrencyCode = company.currency;
+  const setupChecklist = useMemo(
+    () =>
+      computeCompanySetupChecklist({
+        company,
+        departments,
+        employees,
+        attendance,
+        payrollRuns,
+        complianceItems,
+      }),
+    [company, departments, employees, attendance, payrollRuns, complianceItems]
+  );
+  const openCompliance = useMemo(
+    () =>
+      complianceItems
+        .filter((c) => c.status !== 'filed')
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 4),
+    [complianceItems]
+  );
+  const topAnnouncements = useMemo(
+    () =>
+      [...announcements]
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.date.localeCompare(a.date);
+        })
+        .slice(0, 3),
+    [announcements]
+  );
 
   const monthlyExpenses = useMemo(
     () => expenses.reduce((sum, e) => sum + e.amount, 0),
@@ -241,49 +287,60 @@ export function DashboardView({
         }
       />
 
-      {/* Compact Onboarding Strip */}
+      {/* Interactive Workspace Setup Roadmap */}
       {!onboardingDismissed && (
-        <Panel className="px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-900/60">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="font-semibold text-slate-900 dark:text-slate-100">Quick edit shortcuts:</span>
+        <Panel className="p-5 wb-stagger" >
+          <div className="flex items-start sm:items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <ProgressRing percent={setupChecklist.percent} size={50} stroke={4.5} color="#0F766E" />
+              <div className="min-w-0">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Company Setup Roadmap
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {setupChecklist.completed} of {setupChecklist.total} core modules configured
+                </p>
+              </div>
+            </div>
             <button
               type="button"
-              onClick={() => onNavigate('calculator')}
-              className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+              onClick={onDismissOnboarding}
+              aria-label="Dismiss setup roadmap"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
             >
-              Salary Calculator
-            </button>
-            <span className="text-slate-300 dark:text-slate-700">·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('employees')}
-              className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-            >
-              Employee Salaries
-            </button>
-            <span className="text-slate-300 dark:text-slate-700">·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('payslips')}
-              className="font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
-            >
-              Branded Payslips
+              <X className="w-4 h-4" />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={onDismissOnboarding}
-            aria-label="Dismiss quick shortcuts"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {setupChecklist.items.map((step) => (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => onNavigate(step.view)}
+                className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-left hover:border-teal-600/50 dark:hover:border-teal-500/50 transition-colors cursor-pointer"
+              >
+                {step.done ? (
+                  <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                ) : (
+                  <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className={`text-xs font-semibold truncate ${step.done ? 'text-slate-500 dark:text-slate-400 line-through' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {step.label}
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate">{step.detail}</div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 shrink-0" />
+              </button>
+            ))}
+          </div>
         </Panel>
       )}
 
       {/* KPI Row with Micro Sparklines — Clickable to jump & edit */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         <StatMetric
+          index={0}
           label="Monthly Net Take-Home"
           value={formatCurrency(calc.netPayable, currency)}
           meta={`Gross ${formatCurrency(calc.grossSalary, currency)} · Payable ${calc.payableDays}d`}
@@ -292,6 +349,7 @@ export function DashboardView({
           onClick={() => onNavigate('calculator')}
         />
         <StatMetric
+          index={1}
           label="Annual Projected CTC"
           value={formatCurrency(calc.annualCtc, currency)}
           meta={`Annual net ${formatCurrency(calc.annualNet, currency)}`}
@@ -299,6 +357,7 @@ export function DashboardView({
           onClick={() => onNavigate('calculator')}
         />
         <StatMetric
+          index={2}
           label="Monthly Total Deductions"
           value={formatCurrency(calc.totalDeductions, currency)}
           meta={`PF ${formatCurrency(calc.pfEmployee, currency)} · TDS ${formatCurrency(calc.monthlyTds, currency)}`}
@@ -307,12 +366,14 @@ export function DashboardView({
           onClick={() => onNavigate('tax')}
         />
         <StatMetric
+          index={3}
           label="Expenses vs. Savings"
           value={formatCurrency(monthlyExpenses, currency)}
           meta={`Net savings ${formatCurrency(netSavingsMonthly, currency)} (${savingsRate}%)`}
           onClick={() => onNavigate('expenses')}
         />
         <StatMetric
+          index={4}
           label="Pending Payroll Payments"
           value={formatCurrency(pendingPayments, currency)}
           meta={`${pendingList.length} batch item${pendingList.length === 1 ? '' : 's'} · ${employees.length} staff`}
@@ -324,7 +385,8 @@ export function DashboardView({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => e.key === 'Enter' && onNavigate('expenses')}
-          className="bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:-translate-y-0.5 transition-all duration-200"
+          style={{ '--wb-i': 5 } as React.CSSProperties}
+          className="wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:shadow-sm"
         >
           <div className="min-w-0">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -417,10 +479,11 @@ export function DashboardView({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-[220px] flex flex-col items-center justify-center text-center px-4">
+            <div className="h-[240px] flex flex-col items-center justify-center text-center px-4">
+              <EmptyIllustration kind="finance" />
               <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No payroll records yet</p>
               <p className="mt-1 text-xs text-slate-400 max-w-sm">
-                Save a monthly record from the Salary Calculator or Salary History to plot gross and net income trends.
+                Save a monthly record from the Salary Calculator or Payroll Run Center to plot gross and net income trends.
               </p>
             </div>
           )}
@@ -648,12 +711,13 @@ export function DashboardView({
               { label: 'Assets', value: companyOps.assetsCount, meta: 'Tracked items', view: 'assets' },
               { label: 'Compliance', value: companyOps.compliancePendingCount, meta: 'Open filings', view: 'hub' },
               { label: 'Documents', value: companyOps.documentsCount, meta: `${companyOps.announcementsCount} updates`, view: 'documents' },
-            ].map((tile) => (
+            ].map((tile, idx) => (
               <button
                 key={tile.label}
                 type="button"
                 onClick={() => onNavigate(tile.view)}
-                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-teal-600/50 dark:hover:border-teal-500/50 transition-colors cursor-pointer"
+                style={{ '--wb-i': idx } as React.CSSProperties}
+                className="wb-stagger wb-card-hover text-left rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-teal-600/50 dark:hover:border-teal-500/50 cursor-pointer"
               >
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                   {tile.label}
@@ -667,6 +731,83 @@ export function DashboardView({
           </div>
         </Panel>
       )}
+
+      {/* Governance & Announcements Snapshot */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <Panel className="p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Upcoming Compliance Deadlines
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('hub')}
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+            >
+              Manage filings
+            </button>
+          </div>
+          {openCompliance.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-5">
+              No pending statutory filings. Load the standard Indian calendar in Compliance & Hub anytime.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {openCompliance.map((c) => {
+                const isOverdue = c.dueDate < new Date().toISOString().slice(0, 10);
+                return (
+                  <div key={c.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{c.title}</div>
+                      <div className="text-[11px] text-slate-400">{c.authority} · {c.owner}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className={`font-mono tabular-nums ${isOverdue ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-600 dark:text-slate-300'}`}>
+                        {c.dueDate}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {isOverdue ? 'Overdue' : 'Scheduled'}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
+
+        <Panel className="p-5">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Company Announcements
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('hub')}
+              className="text-xs font-medium text-teal-700 dark:text-teal-400 hover:underline cursor-pointer"
+            >
+              Open board
+            </button>
+          </div>
+          {topAnnouncements.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400 py-5">
+              No internal announcements posted yet. Broadcast payroll notices and policy updates from the Company Hub.
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {topAnnouncements.map((a) => (
+                <div key={a.id} className="py-2.5 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-slate-900 dark:text-slate-100 truncate">{a.title}</span>
+                    <span className="text-[11px] font-mono text-slate-400 shrink-0">{a.date}</span>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">{a.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

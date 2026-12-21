@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, ExternalLink, FileCheck2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, ExternalLink, FileCheck2, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import {
   CompanyDocument,
   CompanyProfile,
@@ -11,13 +11,14 @@ import { formatHrLetterContent } from '../utils/company';
 import { downloadHrLetterPdf } from '../utils/exports';
 import { calculateSalary, formatCurrency } from '../utils/payroll';
 import { generateSafeId, isSafeHttpUrl, isSafeImageSrc, sanitizeText } from '../utils/validation';
+import { COMPLIANCE_VAULT_GRAPHIC_URL } from '../data/seed';
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   Field,
+  HeroBanner,
   Modal,
-  PageHeader,
   Panel,
   inputClassName,
 } from '../components/ui';
@@ -68,6 +69,7 @@ export function DocumentsLettersView({
 
   // Vault State
   const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | DocumentCategory>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CompanyDocument | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<CompanyDocument | null>(null);
@@ -108,14 +110,16 @@ export function DocumentsLettersView({
 
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return documents;
-    return documents.filter(
-      (d) =>
+    return documents.filter((d) => {
+      if (categoryFilter !== 'all' && d.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
         d.title.toLowerCase().includes(q) ||
         d.category.toLowerCase().includes(q) ||
         d.owner.toLowerCase().includes(q)
-    );
-  }, [documents, search]);
+      );
+    });
+  }, [documents, search, categoryFilter]);
 
   const openCreateDoc = () => {
     setEditing(null);
@@ -166,18 +170,21 @@ export function DocumentsLettersView({
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <HeroBanner
+        imageSrc={COMPLIANCE_VAULT_GRAPHIC_URL}
+        imageAlt="Corporate governance and document vault graphic"
+        kicker={`${company.name} · Official Correspondence`}
         title="HR Letters & Document Vault"
         description="Generate branded offer, appointment, increment, confirmation, and relieving PDFs, and maintain a versioned company policy repository."
         actions={
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-slate-900/60 backdrop-blur-sm rounded-lg border border-white/15">
             <button
               type="button"
               onClick={() => setTab('letters')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 tab === 'letters'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-200 hover:text-white'
               }`}
             >
               Letter Generator
@@ -187,8 +194,8 @@ export function DocumentsLettersView({
               onClick={() => setTab('vault')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 tab === 'vault'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-200 hover:text-white'
               }`}
             >
               Document Vault ({documents.length})
@@ -270,32 +277,41 @@ export function DocumentsLettersView({
                 className={inputClassName}
               />
             </Field>
-            <Button
-              variant="primary"
-              className="w-full"
-              disabled={!selectedEmployee || !empCalc}
-              onClick={() => {
-                if (!selectedEmployee || !empCalc) return;
-                downloadHrLetterPdf({
-                  company,
-                  employee: selectedEmployee,
-                  letterType,
-                  effectiveDate,
-                  lastWorkingDate,
-                  annualCtcText: formatCurrency(empCalc.annualCtc, selectedEmployee.currency),
-                  monthlyGrossText: formatCurrency(empCalc.grossSalary, selectedEmployee.currency),
-                  signatoryName,
-                  signatoryTitle,
-                });
-              }}
-            >
-              <Download className="w-4 h-4" /> Download Official PDF
-            </Button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                disabled={!selectedEmployee || !empCalc}
+                onClick={() => window.print()}
+              >
+                <Printer className="w-4 h-4" /> Print Letter
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!selectedEmployee || !empCalc}
+                onClick={() => {
+                  if (!selectedEmployee || !empCalc) return;
+                  downloadHrLetterPdf({
+                    company,
+                    employee: selectedEmployee,
+                    letterType,
+                    effectiveDate,
+                    lastWorkingDate,
+                    annualCtcText: formatCurrency(empCalc.annualCtc, selectedEmployee.currency),
+                    monthlyGrossText: formatCurrency(empCalc.grossSalary, selectedEmployee.currency),
+                    signatoryName,
+                    signatoryTitle,
+                  });
+                }}
+              >
+                <Download className="w-4 h-4" /> Download Official PDF
+              </Button>
+            </div>
           </Panel>
 
-          <Panel className="lg:col-span-8 p-6 sm:p-10 bg-white dark:bg-[#111827]">
+          <Panel className="lg:col-span-8 p-6 sm:p-10 bg-white dark:bg-[#111827] print-only-area">
             {!selectedEmployee || !letterPreview ? (
               <EmptyState
+                illustration="docs"
                 title="Add an employee to generate letters"
                 description="Once employees are registered in your directory, you can preview and download official Offer, Appointment, Increment, Confirmation, and Experience letters."
               />
@@ -348,14 +364,27 @@ export function DocumentsLettersView({
       ) : (
         <Panel>
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search policies, contracts, SOPs..."
-              aria-label="Search document vault"
-              className="sm:w-72 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
-            />
+            <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search policies, contracts, SOPs..."
+                aria-label="Search document vault"
+                className="sm:w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+              />
+              <select
+                aria-label="Filter documents by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value as 'all' | DocumentCategory)}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+              >
+                <option value="all">All Categories</option>
+                {DOC_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
             <Button variant="primary" size="sm" onClick={openCreateDoc}>
               <Plus className="w-3.5 h-3.5" /> Add Document
             </Button>
@@ -363,6 +392,7 @@ export function DocumentsLettersView({
 
           {filteredDocs.length === 0 ? (
             <EmptyState
+              illustration="docs"
               title="Document vault is empty"
               description="Store versioned company policies, NDAs, contracts, compliance filings, and SOP references with renewal dates and acknowledgment tracking."
               actionLabel="Add First Document"

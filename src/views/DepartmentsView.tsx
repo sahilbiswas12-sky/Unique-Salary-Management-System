@@ -32,7 +32,7 @@ import {
   StatMetric,
   inputClassName,
 } from '../components/ui';
-import { DASHBOARD_HERO_URL } from '../data/seed';
+import { PEOPLE_ORG_GRAPHIC_URL } from '../data/seed';
 
 export function DepartmentsView({
   company,
@@ -171,7 +171,7 @@ export function DepartmentsView({
   return (
     <div className="space-y-6">
       <HeroBanner
-        imageSrc={DASHBOARD_HERO_URL}
+        imageSrc={PEOPLE_ORG_GRAPHIC_URL}
         imageAlt="Modern corporate organizational architecture"
         kicker={`${company.name} · Organization Structure`}
         title="Departments & Budgets"
@@ -192,22 +192,26 @@ export function DepartmentsView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatMetric
+          index={0}
           label="Departments"
           value={String(departments.length)}
           meta={`${totals.totalHeadcount} active members mapped`}
         />
         <StatMetric
+          index={1}
           label="Total Annual Budget"
           value={formatCurrency(totals.totalBudget, company.currency)}
           meta="Allocated across cost centers"
         />
         <StatMetric
+          index={2}
           label="Committed Annual Spend"
           value={formatCurrency(totals.totalCommitted, company.currency)}
           meta="Payroll × 12 + approved claims"
           tone="positive"
         />
         <StatMetric
+          index={3}
           label="Over-Budget Teams"
           value={String(totals.overBudgetCount)}
           meta={totals.overBudgetCount > 0 ? 'Review allocation' : 'All budgets within limit'}
@@ -299,6 +303,7 @@ export function DepartmentsView({
 
         {filtered.length === 0 ? (
           <EmptyState
+            illustration="people"
             title="No departments configured yet"
             description="Create departments with cost centers and annual budgets to track team headcount, payroll commitments, and claims in real time."
             actionLabel="Create First Department"
@@ -306,12 +311,14 @@ export function DepartmentsView({
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 p-5">
-            {filtered.map((r) => {
+            {filtered.map((r, idx) => {
               const sm = statusMeta(r.status);
+              const avgPayrollPerHead = r.headcount > 0 ? Math.round(r.annualizedPayroll / 12 / r.headcount) : 0;
               return (
                 <div
                   key={r.department.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-teal-600/40 transition-colors"
+                  style={{ '--wb-i': idx } as React.CSSProperties}
+                  className="wb-stagger wb-card-hover rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between gap-4 hover:border-teal-600/40"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -335,18 +342,35 @@ export function DepartmentsView({
                     </p>
                   )}
 
-                  <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <div>
-                      <div className="text-slate-400">Annual Budget</div>
-                      <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatCurrency(r.department.annualBudget, company.currency)}
+                  <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <div className="text-slate-400">Budget</div>
+                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                          {formatCurrency(r.department.annualBudget, company.currency)}
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <div className="text-slate-400">Avg / Head</div>
+                        <div className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+                          {formatCurrency(avgPayrollPerHead, company.currency)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-slate-400">Committed</div>
+                        <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                          {formatCurrency(r.totalCommittedAnnual, company.currency)}
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-slate-400">Committed</div>
-                      <div className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatCurrency(r.totalCommittedAnnual, company.currency)}
-                      </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="wb-bar-grow h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, Math.max(0, r.utilizationPercent))}%`,
+                          backgroundColor: sm.ring,
+                        }}
+                      />
                     </div>
                   </div>
 

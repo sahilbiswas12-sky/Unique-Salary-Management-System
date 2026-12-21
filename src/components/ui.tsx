@@ -63,14 +63,29 @@ export function HeroBanner({
   meta?: React.ReactNode;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[168px] flex items-center">
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[176px] flex items-center group">
       <img
         src={imageSrc}
         alt={imageAlt}
         referrerPolicy="no-referrer"
-        className="absolute inset-0 w-full h-full object-cover opacity-85"
+        className="absolute inset-0 w-full h-full object-cover opacity-85 wb-hero-motion"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/75 to-slate-950/35" />
+      <div className="absolute inset-0 bg-gradient-to-r from-slate-950/94 via-slate-950/78 to-slate-950/32" />
+      <svg
+        className="absolute inset-y-0 right-0 h-full w-1/2 opacity-[0.09] pointer-events-none hidden md:block"
+        viewBox="0 0 400 200"
+        preserveAspectRatio="xMaxYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <pattern id="wb-hero-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <path d="M 28 0 L 0 0 0 28" fill="none" stroke="currentColor" strokeWidth="0.7" />
+          </pattern>
+        </defs>
+        <rect width="400" height="200" fill="url(#wb-hero-grid)" className="text-teal-200" />
+        <circle cx="340" cy="100" r="78" fill="none" stroke="currentColor" strokeWidth="0.8" className="text-teal-300" />
+        <circle cx="340" cy="100" r="118" fill="none" stroke="currentColor" strokeWidth="0.6" className="text-slate-300" />
+      </svg>
       <div className="relative z-10 w-full px-6 py-6 sm:px-8 sm:py-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 text-white">
         <div className="max-w-xl min-w-0">
           <div className="text-[11px] font-medium tracking-wide text-teal-300">{kicker}</div>
@@ -126,7 +141,7 @@ export function Sparkline({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.26" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
@@ -138,8 +153,9 @@ export function Sparkline({
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className="wb-spark-draw"
       />
-      <circle cx={last.x} cy={last.y} r="2.4" fill={color} />
+      <circle cx={last.x} cy={last.y} r="2.6" fill={color} />
     </svg>
   );
 }
@@ -182,7 +198,7 @@ export function ProgressRing({
           strokeDasharray={circ}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="transition-all duration-300"
+          className="transition-[stroke-dashoffset] duration-700 ease-out"
         />
       </svg>
       <span
@@ -203,6 +219,7 @@ export function StatMetric({
   tone = 'neutral',
   sparkline,
   onClick,
+  index,
 }: {
   label: string;
   value: string;
@@ -210,6 +227,7 @@ export function StatMetric({
   tone?: 'neutral' | 'positive' | 'warning' | 'negative';
   sparkline?: number[];
   onClick?: () => void;
+  index?: number;
 }) {
   const valueTone =
     tone === 'positive'
@@ -230,6 +248,7 @@ export function StatMetric({
           : '#475569';
 
   const interactive = Boolean(onClick);
+  const staggerStyle = typeof index === 'number' ? ({ '--wb-i': index } as React.CSSProperties) : undefined;
 
   return (
     <div
@@ -237,8 +256,9 @@ export function StatMetric({
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
       onKeyDown={interactive ? (e) => e.key === 'Enter' && onClick?.() : undefined}
-      className={`bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between transition-all duration-200 ${
-        interactive ? 'cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:-translate-y-0.5' : ''
+      style={staggerStyle}
+      className={`wb-stagger wb-card-hover bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between ${
+        interactive ? 'cursor-pointer hover:border-teal-600/50 dark:hover:border-teal-500/50 hover:shadow-sm' : ''
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -366,13 +386,13 @@ export function Modal({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
+      className="wb-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
       <div
-        className={`w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden`}
+        className={`wb-modal-panel w-full ${maxWidth} max-h-[90vh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -428,19 +448,81 @@ export function ConfirmDialog({
   );
 }
 
+export type IllustrationKind = 'payroll' | 'people' | 'finance' | 'docs' | 'assets' | 'compliance';
+
+export function EmptyIllustration({ kind = 'payroll' }: { kind?: IllustrationKind }) {
+  return (
+    <svg
+      width="84"
+      height="64"
+      viewBox="0 0 84 64"
+      fill="none"
+      className="mx-auto mb-3 text-slate-300 dark:text-slate-700"
+      aria-hidden="true"
+    >
+      <rect x="6" y="10" width="72" height="44" rx="10" fill="currentColor" fillOpacity="0.25" />
+      <rect x="6" y="10" width="72" height="44" rx="10" stroke="currentColor" strokeWidth="1.2" />
+      {kind === 'people' && (
+        <>
+          <circle cx="42" cy="26" r="6" stroke="#0F766E" strokeWidth="1.8" />
+          <path d="M30 43c1.5-5.5 6-8 12-8s10.5 2.5 12 8" stroke="#0F766E" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="23" cy="30" r="4" stroke="currentColor" strokeWidth="1.4" />
+          <circle cx="61" cy="30" r="4" stroke="currentColor" strokeWidth="1.4" />
+        </>
+      )}
+      {kind === 'payroll' && (
+        <>
+          <rect x="20" y="34" width="8" height="10" rx="2" fill="currentColor" />
+          <rect x="33" y="27" width="8" height="17" rx="2" fill="#0F766E" fillOpacity="0.55" />
+          <rect x="46" y="21" width="8" height="23" rx="2" fill="#0F766E" />
+          <path d="M58 22l6-4m0 0v6m0-6h-6" stroke="#0F766E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+      {kind === 'finance' && (
+        <>
+          <path d="M18 40l12-10 11 6 15-14 10 5" stroke="#0F766E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="30" cy="30" r="2.5" fill="#0F766E" />
+          <circle cx="56" cy="22" r="2.5" fill="#0F766E" />
+        </>
+      )}
+      {kind === 'docs' && (
+        <>
+          <rect x="28" y="18" width="28" height="28" rx="4" stroke="#0F766E" strokeWidth="1.6" />
+          <path d="M35 27h14M35 33h14M35 39h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </>
+      )}
+      {kind === 'assets' && (
+        <>
+          <rect x="23" y="20" width="38" height="22" rx="3" stroke="#0F766E" strokeWidth="1.6" />
+          <path d="M17 44h50" stroke="#0F766E" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {kind === 'compliance' && (
+        <>
+          <path d="M42 18l14 5v10c0 8-6 13-14 16-8-3-14-8-14-16V23l14-5z" stroke="#0F766E" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M36 33l4 4 8-8" stroke="#0F766E" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function EmptyState({
   title,
   description,
   actionLabel,
   onAction,
+  illustration = 'payroll',
 }: {
   title: string;
   description: string;
   actionLabel?: string;
   onAction?: () => void;
+  illustration?: IllustrationKind;
 }) {
   return (
-    <div className="py-12 px-6 text-center">
+    <div className="py-12 px-6 text-center wb-view-enter">
+      <EmptyIllustration kind={illustration} />
       <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
         {description}
@@ -479,7 +561,7 @@ export function ToastBanner({
 
   return (
     <div
-      className={`fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg max-w-sm ${color}`}
+      className={`wb-toast-enter fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg max-w-sm ${color}`}
       role="status"
       aria-live="polite"
     >

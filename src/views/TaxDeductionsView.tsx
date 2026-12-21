@@ -1,10 +1,22 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Sparkles } from 'lucide-react';
 import {
   FinancialYear,
   IndianState,
   SalaryStructure,
 } from '../types';
 import { calculateSalary, formatCurrency } from '../utils/payroll';
+import { computeTaxOptimizerInsights } from '../utils/enterprise';
 import { Field, inputClassName, PageHeader, Panel, StatMetric } from '../components/ui';
 
 const STATES: IndianState[] = [
@@ -30,6 +42,25 @@ export function TaxDeductionsView({
   const savingsDelta = oldCalc.annualIncomeTax - newCalc.annualIncomeTax;
   const recommendedRegime = savingsDelta > 0 ? 'New Regime' : savingsDelta < 0 ? 'Old Regime' : 'Equal Tax';
   const activeCalc = draft.taxRegime === 'new' ? newCalc : oldCalc;
+
+  const insights = useMemo(() => computeTaxOptimizerInsights(draft), [draft]);
+  const regimeChartData = useMemo(
+    () => [
+      {
+        regime: 'New Regime',
+        BaseTax: Math.max(0, Math.round(newCalc.annualIncomeTax - newCalc.annualCess)),
+        Cess: Math.round(newCalc.annualCess),
+        Total: Math.round(newCalc.annualIncomeTax),
+      },
+      {
+        regime: 'Old Regime',
+        BaseTax: Math.max(0, Math.round(oldCalc.annualIncomeTax - oldCalc.annualCess)),
+        Cess: Math.round(oldCalc.annualCess),
+        Total: Math.round(oldCalc.annualIncomeTax),
+      },
+    ],
+    [newCalc, oldCalc]
+  );
 
   const updateNum = (field: keyof SalaryStructure, val: string) => {
     const n = val === '' ? 0 : Math.max(0, Number(val));
@@ -59,28 +90,110 @@ export function TaxDeductionsView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatMetric
+          index={0}
           label="New Regime Annual Tax"
           value={formatCurrency(newCalc.annualIncomeTax, 'INR')}
           meta={`Monthly TDS ${formatCurrency(newCalc.monthlyTds, 'INR')}`}
           tone={savingsDelta >= 0 ? 'positive' : 'neutral'}
         />
         <StatMetric
+          index={1}
           label="Old Regime Annual Tax"
           value={formatCurrency(oldCalc.annualIncomeTax, 'INR')}
           meta={`Monthly TDS ${formatCurrency(oldCalc.monthlyTds, 'INR')}`}
           tone={savingsDelta < 0 ? 'positive' : 'neutral'}
         />
         <StatMetric
+          index={2}
           label="Lower-Tax Option"
           value={recommendedRegime}
           meta={`Saves ${formatCurrency(Math.abs(savingsDelta), 'INR')} / year`}
           tone="positive"
         />
         <StatMetric
+          index={3}
           label="Active Effective Rate"
           value={`${activeCalc.effectiveTaxRate}%`}
           meta={`Taxable ${formatCurrency(activeCalc.annualTaxableIncome, 'INR')}`}
         />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Panel className="lg:col-span-7 p-5">
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              New vs. Old Regime Comparison
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Annual base income tax, 4% health & education cess, and total projected liability.
+            </p>
+          </div>
+          <div className="h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={regimeChartData} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                <XAxis dataKey="regime" tick={{ fontSize: 12, fill: '#64748B' }} />
+                <YAxis tickFormatter={(v) => formatCurrency(Number(v), 'INR', { compact: true })} tick={{ fontSize: 11, fill: '#64748B' }} width={64} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                  formatter={(val: unknown) => formatCurrency(Number(val) || 0, 'INR')}
+                  contentStyle={{
+                    backgroundColor: '#0F172A',
+                    borderColor: '#334155',
+                    borderRadius: 8,
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="BaseTax" name="Base Tax" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={56} />
+                <Bar dataKey="Cess" name="4% Cess" fill="#D97706" radius={[4, 4, 0, 0]} maxBarSize={56} />
+                <Bar dataKey="Total" name="Total Annual Tax" fill="#334155" radius={[4, 4, 0, 0]} maxBarSize={56} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+
+        <Panel className="lg:col-span-5 p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <span>Old-Regime Tax Optimization</span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Unclaimed statutory deduction headroom based on your active salary structure.
+            </p>
+          </div>
+          {insights.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-slate-200 dark:border-slate-700 p-4 text-xs text-slate-500 dark:text-slate-400">
+              Enter a monthly salary in the Salary Calculator to unlock personalized 80C, 80D, and NPS tax-saving estimates.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {insights.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {formatCurrency(item.headroom, 'INR')} remaining cap
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[10px] text-slate-400">Est. tax saved</div>
+                    <div className="font-mono text-xs font-semibold tabular-nums text-teal-700 dark:text-teal-400">
+                      {formatCurrency(item.potentialTaxSaving, 'INR')}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">

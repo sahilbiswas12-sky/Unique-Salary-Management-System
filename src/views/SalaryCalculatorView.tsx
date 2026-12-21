@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import {
   CompanyProfile,
   CurrencyCode,
@@ -10,6 +11,7 @@ import {
   TaxRegime,
 } from '../types';
 import { CURRENCY_CONFIG, convertMonthlyToFrequency, formatCurrency } from '../utils/payroll';
+import { applySalaryCtcPreset, CTC_PRESETS, CtcPresetId } from '../utils/enterprise';
 import { Button, Field, inputClassName, PageHeader, Panel } from '../components/ui';
 
 const STATES: IndianState[] = [
@@ -41,6 +43,7 @@ export function SalaryCalculatorView({
   const [currency, setCurrency] = useState<CurrencyCode>(company.currency);
   const [month, setMonth] = useState('2026-12');
   const [note, setNote] = useState('');
+  const [targetCtc, setTargetCtc] = useState('');
 
   useEffect(() => {
     setCurrency(company.currency);
@@ -51,8 +54,26 @@ export function SalaryCalculatorView({
     onChangeDraft({ ...draft, [field]: Number.isFinite(val) ? val : 0 });
   };
 
+  const applyPreset = (preset: CtcPresetId) => {
+    const annual = Number(targetCtc) || 0;
+    if (annual <= 0) return;
+    onChangeDraft(applySalaryCtcPreset(draft, annual, preset));
+  };
+
   const displayGrossRatio = calc.grossSalary > 0 ? Math.min(100, (calc.netPayable / calc.grossSalary) * 100) : 0;
   const deductionRatio = 100 - displayGrossRatio;
+
+  const breakdownChartData = useMemo(
+    () =>
+      [
+        { name: 'Net Take-Home', value: calc.netPayable, color: '#0F766E' },
+        { name: 'PF (EPF)', value: calc.pfEmployee, color: '#334155' },
+        { name: 'Income Tax (TDS)', value: calc.monthlyTds, color: '#D97706' },
+        { name: 'PT & ESI', value: calc.professionalTax + calc.esiEmployee, color: '#0284C7' },
+        { name: 'Loan & Other', value: calc.loanEmiDeduction + calc.otherDeductions, color: '#64748B' },
+      ].filter((d) => d.value > 0),
+    [calc]
+  );
 
   return (
     <div className="space-y-6">
@@ -153,6 +174,51 @@ export function SalaryCalculatorView({
                   ))}
                 </select>
               </Field>
+            </div>
+          </Panel>
+
+          {/* Annual CTC Auto-Splitter & Presets */}
+          <Panel className="p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Annual CTC Structure Builder
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Enter any target Annual CTC and apply a standard company split in one click.
+                </p>
+              </div>
+              <div className="w-full sm:w-48">
+                <Field label={`Target Annual CTC (${currency})`} htmlFor="calc-ctc-target">
+                  <input
+                    id="calc-ctc-target"
+                    type="number"
+                    min={0}
+                    placeholder="e.g. 1200000"
+                    value={targetCtc}
+                    onChange={(e) => setTargetCtc(e.target.value)}
+                    className={`${inputClassName} font-mono tabular-nums`}
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+              {CTC_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  disabled={!targetCtc || Number(targetCtc) <= 0}
+                  onClick={() => applyPreset(p.id)}
+                  className="text-left rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 hover:border-teal-600/60 dark:hover:border-teal-500/60 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    {p.label}
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">
+                    {p.description}
+                  </div>
+                </button>
+              ))}
             </div>
           </Panel>
 
@@ -383,11 +449,11 @@ export function SalaryCalculatorView({
             <div>
               <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="bg-teal-600 dark:bg-teal-500 transition-all duration-200"
+                  className="bg-teal-600 dark:bg-teal-500 wb-bar-grow transition-all duration-300"
                   style={{ width: `${displayGrossRatio}%` }}
                 />
                 <div
-                  className="bg-slate-400 dark:bg-slate-600 transition-all duration-200"
+                  className="bg-slate-400 dark:bg-slate-600 wb-bar-grow transition-all duration-300"
                   style={{ width: `${deductionRatio}%` }}
                 />
               </div>
@@ -396,6 +462,44 @@ export function SalaryCalculatorView({
                 <span>Deductions {deductionRatio.toFixed(1)}%</span>
               </div>
             </div>
+
+            {breakdownChartData.length > 0 && (
+              <div className="flex items-center gap-4 pt-1">
+                <div className="h-[110px] w-[110px] shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={breakdownChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={32}
+                        outerRadius={50}
+                        paddingAngle={2}
+                        stroke="none"
+                      >
+                        {breakdownChartData.map((d) => (
+                          <Cell key={d.name} fill={d.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(val) => formatCurrency(Number(val) || 0, currency)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="flex-1 space-y-1 text-[11px]">
+                  {breakdownChartData.map((d) => (
+                    <div key={d.name} className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 truncate">
+                        <span className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: d.color }} />
+                        {d.name}
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-800 dark:text-slate-100">
+                        {formatCurrency(d.value, currency, { compact: true })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Breakdown Ledger */}
             <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">

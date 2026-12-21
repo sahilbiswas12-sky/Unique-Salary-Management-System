@@ -38,6 +38,10 @@ export const AUTH_HERO_URL = '/src/assets/images/auth_finance_visual_17977693395
 export const DASHBOARD_HERO_URL = '/src/assets/images/dashboard_hero_graphic_1797770491246.jpg';
 export const SAVINGS_GRAPHIC_URL = '/src/assets/images/savings_growth_graphic_1797770491217.jpg';
 export const REPORTS_GRAPHIC_URL = '/src/assets/images/reports_prism_graphic_1797770491566.jpg';
+export const PEOPLE_ORG_GRAPHIC_URL = '/src/assets/images/people_org_graphic_1797832991472.jpg';
+export const PAYROLL_BATCH_GRAPHIC_URL = '/src/assets/images/payroll_batch_graphic_1797832990195.jpg';
+export const COMPLIANCE_VAULT_GRAPHIC_URL = '/src/assets/images/compliance_vault_graphic_1797832993461.jpg';
+export const ASSETS_HARDWARE_GRAPHIC_URL = '/src/assets/images/assets_hardware_graphic_1797832992846.jpg';
 export const DEFAULT_COMPANY_LOGO_URL = '/src/assets/images/company_profile_logo_1797771393048.jpg';
 
 export function createInitialWorkspaceState(): WorkspaceState {

@@ -825,6 +825,13 @@ function PayLedgerApp() {
     showToast('Compliance filing scheduled.');
   };
 
+  const handleBulkSaveCompliance = (items: ComplianceItem[]) => {
+    if (items.length === 0) return;
+    setWorkspace((prev) => ({ ...prev, complianceItems: [...items, ...prev.complianceItems] }));
+    addAudit('CREATE', 'Compliance', `Loaded ${items.length} standard statutory filings with zero amounts.`);
+    showToast(`Loaded ${items.length} statutory deadlines.`);
+  };
+
   const handleMarkComplianceFiled = (id: string) => {
     setWorkspace((prev) => ({
       ...prev,
@@ -1231,10 +1238,16 @@ function PayLedgerApp() {
 
         {/* Active View Viewport */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1360px] w-full mx-auto">
+          <div key={activeView} className="wb-view-enter">
           {activeView === 'dashboard' && (
             <DashboardView
               company={activeCompany}
               employees={companyEmployees}
+              departments={companyDepartments}
+              attendance={companyAttendance}
+              payrollRuns={companyPayrollRuns}
+              complianceItems={companyCompliance}
+              announcements={companyAnnouncements}
               salaryHistory={companySalaryHistory}
               expenses={companyExpenses}
               loans={companyLoans}
@@ -1328,6 +1341,7 @@ function PayLedgerApp() {
               onSaveHoliday={handleSaveHoliday}
               onDeleteHoliday={handleDeleteHoliday}
               onSaveCompliance={handleSaveCompliance}
+              onBulkSaveCompliance={handleBulkSaveCompliance}
               onMarkComplianceFiled={handleMarkComplianceFiled}
               onDeleteCompliance={handleDeleteCompliance}
               onSaveAnnouncement={handleSaveAnnouncement}
@@ -1366,6 +1380,7 @@ function PayLedgerApp() {
             <EmployeesView
               company={activeCompany}
               employees={companyEmployees}
+              departments={companyDepartments}
               onSaveEmployee={handleSaveEmployee}
               onDeleteEmployee={handleDeleteEmployee}
               onOpenPayslip={() => navigate('payslips')}
@@ -1417,6 +1432,8 @@ function PayLedgerApp() {
               employees={companyEmployees}
               salaryHistory={companySalaryHistory}
               attendance={companyAttendance}
+              reimbursements={companyReimbursements}
+              assets={companyAssets}
             />
           )}
 
@@ -1461,6 +1478,7 @@ function PayLedgerApp() {
               onExportAllData={handleExportAllData}
             />
           )}
+          </div>
         </main>
       </div>
 

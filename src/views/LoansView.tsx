@@ -1,12 +1,27 @@
 import React, { useMemo, useState } from 'react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { Plus, CheckCircle2, Pencil, Trash2 } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Legend,
+} from 'recharts';
+import { Plus, CheckCircle2, Download, Pencil, Trash2 } from 'lucide-react';
 import { CompanyProfile, Employee, LoanRecord } from '../types';
 import { formatCurrency, getLoanSummary } from '../utils/payroll';
+import { computeLoanPrepaymentImpact } from '../utils/enterprise';
+import { exportToCsv } from '../utils/exports';
 import { generateSafeId, sanitizeText } from '../utils/validation';
 import {
   Button,
   ConfirmDialog,
+  EmptyState,
   Field,
   inputClassName,
   Modal,
@@ -34,6 +49,8 @@ export function LoansView({
   const [selectedLoanId, setSelectedLoanId] = useState(loans[0]?.id || '');
   const [editing, setEditing] = useState<{ loan: LoanRecord; isNew: boolean } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [extraMonthly, setExtraMonthly] = useState(0);
+  const [lumpSum, setLumpSum] = useState(0);
 
   const summaries = useMemo(
     () => loans.map((l) => ({ loan: l, summary: getLoanSummary(l) })),
@@ -47,6 +64,31 @@ export function LoansView({
   const totalInterestLoad = summaries.reduce((s, x) => s + x.summary.totalInterest, 0);
 
   const activeSelected = summaries.find((x) => x.loan.id === selectedLoanId) || summaries[0];
+
+  const prepayment = useMemo(
+    () =>
+      activeSelected
+        ? computeLoanPrepaymentImpact(activeSelected.loan, extraMonthly, lumpSum)
+        : null,
+    [activeSelected, extraMonthly, lumpSum]
+  );
+
+  const handleExportSchedule = () => {
+    if (!activeSelected) return;
+    exportToCsv(
+      ['Installment', 'Due Date', 'EMI', 'Principal', 'Interest', 'Closing Balance', 'Status'],
+      activeSelected.summary.schedule.map((row) => [
+        row.installment,
+        row.dueDate,
+        row.emi,
+        row.principalComponent,
+        row.interestComponent,
+        row.closingBalance,
+        row.status,
+      ]),
+      `${activeSelected.loan.title.replace(/\s+/g, '_')}_Schedule.csv`
+    );
+  };
 
   const openNew = () => {
     const emp = employees[0];
@@ -112,22 +154,20 @@ export function LoansView({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatMetric label="Total Outstanding Balance" value={formatCurrency(activeTotalOutstanding, company.currency)} tone="warning" />
-        <StatMetric label="Monthly EMI Commitment" value={formatCurrency(monthlyEmiLoad, company.currency)} />
-        <StatMetric label="Projected Total Interest" value={formatCurrency(totalInterestLoad, company.currency)} />
+        <StatMetric index={0} label="Total Outstanding Balance" value={formatCurrency(activeTotalOutstanding, company.currency)} tone="warning" />
+        <StatMetric index={1} label="Monthly EMI Commitment" value={formatCurrency(monthlyEmiLoad, company.currency)} />
+        <StatMetric index={2} label="Projected Total Interest" value={formatCurrency(totalInterestLoad, company.currency)} />
       </div>
 
       {loans.length === 0 ? (
-        <Panel className="p-10 text-center space-y-2">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">No loans or advances recorded</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-            Add a personal loan or company salary advance to calculate EMIs and track repayment schedules.
-          </p>
-          <div className="pt-2">
-            <Button variant="primary" size="sm" onClick={openNew}>
-              <Plus className="w-4 h-4" /> Add Loan / Advance
-            </Button>
-          </div>
+        <Panel>
+          <EmptyState
+            illustration="finance"
+            title="No loans or advances recorded"
+            description="Add a personal loan or company salary advance to calculate EMIs, simulate early prepayments, and track repayment schedules."
+            actionLabel="Add Loan / Advance"
+            onAction={openNew}
+          />
         </Panel>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -249,6 +289,12 @@ export function LoansView({
                         </div>
                       ))}
                     </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <Button size="sm" variant="secondary" onClick={handleExportSchedule}>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export Schedule CSV</span>
+                      </Button>
+                    </div>
                   </div>
                   <div className="sm:col-span-5 h-[130px]">
                     <ResponsiveContainer width="100%" height="100%">
@@ -261,6 +307,82 @@ export function LoansView({
                     </ResponsiveContainer>
                   </div>
                 </div>
+
+                {prepayment && prepayment.curve.length > 0 && (
+                  <div className="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4 bg-slate-50/40 dark:bg-slate-900/30">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Early Prepayment & Lump-Sum Simulator
+                        </h3>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Model extra monthly payments or a one-time principal reduction.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 text-xs">
+                        <div>
+                          <span className="text-slate-400">Months saved:</span>{' '}
+                          <span className="font-mono font-semibold text-teal-700 dark:text-teal-400 tabular-nums">
+                            {prepayment.monthsSaved}m
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Interest saved:</span>{' '}
+                          <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            {formatCurrency(prepayment.interestSaved, activeSelected.loan.currency)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Field label={`Extra Monthly Payment (${activeSelected.loan.currency})`} htmlFor="loan-extra">
+                        <input
+                          id="loan-extra"
+                          type="number"
+                          min={0}
+                          value={extraMonthly}
+                          onChange={(e) => setExtraMonthly(Math.max(0, Number(e.target.value) || 0))}
+                          className={`${inputClassName} font-mono tabular-nums`}
+                        />
+                      </Field>
+                      <Field label={`One-Time Lump Sum (${activeSelected.loan.currency})`} htmlFor="loan-lump">
+                        <input
+                          id="loan-lump"
+                          type="number"
+                          min={0}
+                          value={lumpSum}
+                          onChange={(e) => setLumpSum(Math.max(0, Number(e.target.value) || 0))}
+                          className={`${inputClassName} font-mono tabular-nums`}
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="h-[190px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={prepayment.curve} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                          <XAxis dataKey="month" tickFormatter={(m) => `M${m}`} tick={{ fontSize: 11, fill: '#64748B' }} />
+                          <YAxis tickFormatter={(v) => formatCurrency(Number(v), activeSelected.loan.currency, { compact: true })} tick={{ fontSize: 11, fill: '#64748B' }} width={64} />
+                          <Tooltip
+                            formatter={(val: unknown) => formatCurrency(Number(val) || 0, activeSelected.loan.currency)}
+                            labelFormatter={(m) => `Month ${m}`}
+                            contentStyle={{
+                              backgroundColor: '#0F172A',
+                              borderColor: '#334155',
+                              borderRadius: 8,
+                              color: '#F8FAFC',
+                              fontSize: 12,
+                            }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: 11 }} />
+                          <Area type="monotone" dataKey="standard" name="Standard Balance" stroke="#94A3B8" fill="#94A3B8" fillOpacity={0.14} strokeWidth={2} />
+                          <Area type="monotone" dataKey="accelerated" name="With Prepayment" stroke="#0F766E" fill="#0F766E" fillOpacity={0.22} strokeWidth={2} />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                )}
 
                 <div className="overflow-x-auto max-h-[420px]">
                   <table className="w-full text-left text-xs">

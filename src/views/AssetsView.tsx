@@ -1,4 +1,13 @@
 import React, { useMemo, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { Download, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   AssetCategory,
@@ -9,16 +18,18 @@ import {
   Employee,
 } from '../types';
 import { getAssetSummary, getWarrantyState } from '../utils/company';
+import { computeAssetCategoryBreakdown } from '../utils/enterprise';
 import { exportToCsv } from '../utils/exports';
 import { formatCurrency } from '../utils/payroll';
 import { generateSafeId, sanitizeText } from '../utils/validation';
+import { ASSETS_HARDWARE_GRAPHIC_URL } from '../data/seed';
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   Field,
+  HeroBanner,
   Modal,
-  PageHeader,
   Panel,
   StatMetric,
   inputClassName,
@@ -69,6 +80,7 @@ export function AssetsView({
   const [notes, setNotes] = useState('');
 
   const summary = useMemo(() => getAssetSummary(assets), [assets]);
+  const categoryBreakdown = useMemo(() => computeAssetCategoryBreakdown(assets), [assets]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -178,7 +190,10 @@ export function AssetsView({
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <HeroBanner
+        imageSrc={ASSETS_HARDWARE_GRAPHIC_URL}
+        imageAlt="Modern corporate hardware and asset inventory graphic"
+        kicker={`${company.name} · Hardware & Licenses`}
         title="Assets & Inventory"
         description="Track laptops, devices, licenses, and office equipment assigned across employees and departments, including warranty expiry dates."
         actions={
@@ -197,28 +212,66 @@ export function AssetsView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatMetric
+          index={0}
           label="Active Asset Book Value"
           value={formatCurrency(summary.totalBookValue, company.currency)}
           meta={`${summary.totalCount} total items registered`}
         />
         <StatMetric
+          index={1}
           label="Assigned to Staff"
           value={String(summary.assignedCount)}
           meta="Currently issued equipment"
           tone="positive"
         />
         <StatMetric
+          index={2}
           label="Available Stock"
           value={String(summary.availableCount)}
           meta={`${summary.maintenanceCount} in maintenance`}
         />
         <StatMetric
+          index={3}
           label="Warranty Alerts"
           value={String(summary.warrantyAttention)}
           meta="Expiring within 45 days or expired"
           tone={summary.warrantyAttention > 0 ? 'warning' : 'neutral'}
         />
       </div>
+
+      {categoryBreakdown.length > 0 && (
+        <Panel className="p-5">
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Active Book Value by Category
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Excludes retired equipment. Shows aggregate purchase value per category.
+            </p>
+          </div>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categoryBreakdown} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis tickFormatter={(v) => formatCurrency(Number(v), company.currency, { compact: true })} tick={{ fontSize: 11, fill: '#64748B' }} width={64} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                  formatter={(val: unknown) => formatCurrency(Number(val) || 0, company.currency)}
+                  contentStyle={{
+                    backgroundColor: '#0F172A',
+                    borderColor: '#334155',
+                    borderRadius: 8,
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="value" name="Book Value" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={56} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      )}
 
       <Panel>
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -250,6 +303,7 @@ export function AssetsView({
 
         {filtered.length === 0 ? (
           <EmptyState
+            illustration="assets"
             title="No company assets tracked yet"
             description="Register laptops, monitors, mobile devices, vehicles, and software licenses to manage assignments and warranty renewals."
             actionLabel="Register First Asset"

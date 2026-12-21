@@ -4,7 +4,7 @@ import { CompanyProfile, Employee, PayslipTemplate } from '../types';
 import { calculateSalary, formatCurrency } from '../utils/payroll';
 import { downloadPayslipPdf } from '../utils/exports';
 import { isSafeImageSrc } from '../utils/validation';
-import { Button, Field, inputClassName, PageHeader, Panel } from '../components/ui';
+import { Button, EmptyState, Field, inputClassName, PageHeader, Panel } from '../components/ui';
 
 export function PayslipView({
   company,
@@ -32,7 +32,14 @@ export function PayslipView({
   if (!employee) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Salary Slip Generator" description="Add an employee profile first to generate branded payslips." />
+        <PageHeader title="Salary Slip Generator" description="Generate, customize, and export branded employee salary slips in PDF format." />
+        <Panel>
+          <EmptyState
+            illustration="docs"
+            title="No employees available for payslips"
+            description="Add an employee profile with a salary structure first to preview, print, and download official monthly payslips."
+          />
+        </Panel>
       </div>
     );
   }
@@ -130,6 +137,31 @@ export function PayslipView({
           </select>
         </Field>
       </Panel>
+
+      {/* Earnings vs Deductions Split Bar */}
+      {calc.grossSalary > 0 && (
+        <Panel className="no-print max-w-4xl mx-auto p-4 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              Take-Home vs. Total Deductions Split
+            </span>
+            <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              {Math.round((calc.netPayable / calc.grossSalary) * 100)}% Net ·{' '}
+              {Math.round(((calc.totalDeductions + calc.attendanceDeduction) / calc.grossSalary) * 100)}% Deducted
+            </span>
+          </div>
+          <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+            <div
+              className="wb-bar-grow h-full bg-teal-600 dark:bg-teal-500"
+              style={{ width: `${Math.min(100, (calc.netPayable / calc.grossSalary) * 100)}%` }}
+            />
+            <div
+              className="wb-bar-grow h-full bg-amber-500"
+              style={{ width: `${Math.min(100, ((calc.totalDeductions + calc.attendanceDeduction) / calc.grossSalary) * 100)}%` }}
+            />
+          </div>
+        </Panel>
+      )}
 
       {/* Branded A4 Live Payslip Preview */}
       <div

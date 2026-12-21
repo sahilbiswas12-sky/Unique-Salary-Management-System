@@ -1,9 +1,20 @@
-import React, { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Download, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { AttendanceEntry, CompanyProfile, Employee } from '../types';
 import { calculateSalary, formatCurrency } from '../utils/payroll';
+import { exportToCsv } from '../utils/exports';
 import { generateSafeId, sanitizeText } from '../utils/validation';
-import { Button, ConfirmDialog, Field, inputClassName, Modal, PageHeader, Panel, StatMetric } from '../components/ui';
+import { Button, ConfirmDialog, EmptyState, Field, inputClassName, Modal, PageHeader, Panel, StatMetric } from '../components/ui';
 
 export function AttendanceView({
   company,
@@ -20,6 +31,64 @@ export function AttendanceView({
 }) {
   const [editing, setEditing] = useState<{ entry: AttendanceEntry; isNew: boolean } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [bulkMonth, setBulkMonth] = useState(() => new Date().toISOString().slice(0, 7));
+
+  const chartData = useMemo(
+    () =>
+      attendance.slice(-10).map((a) => ({
+        name: a.employeeName.split(' ')[0] || 'Staff',
+        Present: a.presentDays,
+        PaidLeave: a.paidLeaves,
+        UnpaidLOP: a.unpaidLeaves,
+        OvertimeHrs: a.overtimeHours,
+      })),
+    [attendance]
+  );
+
+  const handleBulkLog = () => {
+    const activeEmployees = employees.filter((e) => e.status === 'active' || e.status === 'probation');
+    for (const emp of activeEmployees) {
+      const exists = attendance.some((a) => a.employeeId === emp.id && a.month === bulkMonth);
+      if (exists) continue;
+      onSaveAttendance(
+        {
+          id: generateSafeId('att'),
+          companyId: company.id,
+          employeeId: emp.id,
+          employeeName: emp.fullName,
+          month: bulkMonth,
+          totalWorkingDays: company.defaultWorkingDays || 22,
+          weeklyOffs: 8,
+          holidays: 0,
+          presentDays: company.defaultWorkingDays || 22,
+          paidLeaves: 0,
+          unpaidLeaves: 0,
+          lateArrivals: 0,
+          overtimeHours: 0,
+          notes: 'Bulk initialized',
+        },
+        true
+      );
+    }
+  };
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      ['Employee', 'Month', 'Working Days', 'Present', 'Paid Leaves', 'Unpaid (LOP)', 'Late Arrivals', 'Overtime Hours', 'Notes'],
+      attendance.map((a) => [
+        a.employeeName,
+        a.month,
+        a.totalWorkingDays,
+        a.presentDays,
+        a.paidLeaves,
+        a.unpaidLeaves,
+        a.lateArrivals,
+        a.overtimeHours,
+        a.notes || '',
+      ]),
+      `${company.name.replace(/\s+/g, '_')}_Attendance.csv`
+    );
+  };
 
   const totalUnpaid = attendance.reduce((s, a) => s + a.unpaidLeaves, 0);
   const totalPaid = attendance.reduce((s, a) => s + a.paidLeaves, 0);
@@ -95,21 +164,90 @@ export function AttendanceView({
         title="Attendance & Leave Management"
         description="Edit working days, holidays, weekly offs, paid/unpaid leaves, late arrivals, and overtime with live payroll adjustment estimates."
         actions={
-          <Button variant="primary" onClick={openNew}>
-            <Plus className="w-4 h-4" />
-            <span>Log Attendance</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {employees.length > 0 && (
+              <div className="inline-flex items-center gap-1.5">
+                <input
+                  type="month"
+                  aria-label="Bulk log month"
+                  value={bulkMonth}
+                  onChange={(e) => setBulkMonth(e.target.value)}
+                  className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-xs font-mono text-slate-900 dark:text-slate-100"
+                />
+                <Button variant="secondary" size="sm" onClick={handleBulkLog}>
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Log All Active</span>
+                </Button>
+              </div>
+            )}
+            {attendance.length > 0 && (
+              <Button variant="secondary" size="sm" onClick={handleExportCsv}>
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </Button>
+            )}
+            <Button variant="primary" size="sm" onClick={openNew}>
+              <Plus className="w-4 h-4" />
+              <span>Log Attendance</span>
+            </Button>
+          </div>
         }
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatMetric label="Average Attendance" value={`${avgPresence}%`} tone="positive" />
-        <StatMetric label="Total Paid Leaves" value={`${totalPaid} days`} />
-        <StatMetric label="Total Unpaid Leaves (LOP)" value={`${totalUnpaid} days`} tone={totalUnpaid > 0 ? 'warning' : 'neutral'} />
-        <StatMetric label="Overtime Logged" value={`${totalOt} hrs`} />
+        <StatMetric index={0} label="Average Attendance" value={`${avgPresence}%`} tone="positive" />
+        <StatMetric index={1} label="Total Paid Leaves" value={`${totalPaid} days`} />
+        <StatMetric index={2} label="Total Unpaid Leaves (LOP)" value={`${totalUnpaid} days`} tone={totalUnpaid > 0 ? 'warning' : 'neutral'} />
+        <StatMetric index={3} label="Overtime Logged" value={`${totalOt} hrs`} />
       </div>
 
+      {chartData.length > 0 && (
+        <Panel className="p-5">
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Attendance & Overtime Summary
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Present days, paid/unpaid leave balance, and overtime hours across recent entries.
+            </p>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                  contentStyle={{
+                    backgroundColor: '#0F172A',
+                    borderColor: '#334155',
+                    borderRadius: 8,
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="Present" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={38} />
+                <Bar dataKey="PaidLeave" name="Paid Leave" fill="#64748B" radius={[4, 4, 0, 0]} maxBarSize={38} />
+                <Bar dataKey="UnpaidLOP" name="Unpaid LOP" fill="#DC2626" radius={[4, 4, 0, 0]} maxBarSize={38} />
+                <Bar dataKey="OvertimeHrs" name="OT (hrs)" fill="#D97706" radius={[4, 4, 0, 0]} maxBarSize={38} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      )}
+
       <Panel className="overflow-hidden">
+        {attendance.length === 0 ? (
+          <EmptyState
+            illustration="people"
+            title="No attendance entries logged yet"
+            description="Log monthly attendance manually or bulk-initialize every active employee with default working days for payroll proration."
+            actionLabel="Log Attendance"
+            onAction={openNew}
+          />
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 dark:bg-slate-900/60 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -207,6 +345,7 @@ export function AttendanceView({
             </tbody>
           </table>
         </div>
+        )}
       </Panel>
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing?.isNew ? 'Log Monthly Attendance' : 'Edit Attendance Record'}>

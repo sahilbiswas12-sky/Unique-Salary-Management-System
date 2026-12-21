@@ -2,6 +2,10 @@ import React, { useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   ComposedChart,
+  BarChart,
+  PieChart,
+  Pie,
+  Cell,
   Bar,
   Line,
   XAxis,
@@ -11,22 +15,35 @@ import {
   Legend,
 } from 'recharts';
 import { Download, FileSpreadsheet, FileText } from 'lucide-react';
-import { AttendanceEntry, CompanyProfile, Employee, SalaryRecord } from '../types';
+import {
+  AttendanceEntry,
+  CompanyAsset,
+  CompanyProfile,
+  Employee,
+  ReimbursementClaim,
+  SalaryRecord,
+} from '../types';
 import { REPORTS_GRAPHIC_URL } from '../data/seed';
 import { formatCurrency } from '../utils/payroll';
 import { downloadPayrollReportPdf, exportToCsv, exportToExcel } from '../utils/exports';
-import { Button, HeroBanner, Panel, ProgressRing, StatMetric } from '../components/ui';
+import { Button, EmptyIllustration, HeroBanner, Panel, ProgressRing, StatMetric } from '../components/ui';
+
+const PIE_COLORS = ['#0F766E', '#334155', '#D97706', '#0284C7', '#64748B', '#059669'];
 
 export function ReportsView({
   company,
   employees,
   salaryHistory,
   attendance,
+  reimbursements = [],
+  assets = [],
 }: {
   company: CompanyProfile;
   employees: Employee[];
   salaryHistory: SalaryRecord[];
   attendance: AttendanceEntry[];
+  reimbursements?: ReimbursementClaim[];
+  assets?: CompanyAsset[];
 }) {
   const [period, setPeriod] = useState<'monthly' | 'quarterly' | 'annual'>('monthly');
 
@@ -60,8 +77,36 @@ export function ReportsView({
   const totalDed = salaryHistory.reduce((s, r) => s + r.totalDeductions, 0);
   const totalNet = salaryHistory.reduce((s, r) => s + r.netPayable, 0);
   const totalPf = salaryHistory.reduce((s, r) => s + r.pfEmployee, 0);
+  const totalEsi = salaryHistory.reduce((s, r) => s + r.esiEmployee, 0);
+  const totalPt = salaryHistory.reduce((s, r) => s + r.professionalTax, 0);
   const totalTds = salaryHistory.reduce((s, r) => s + r.tds, 0);
+  const totalLoanEmi = salaryHistory.reduce((s, r) => s + r.loanEmi, 0);
   const netRetentionPct = totalGross > 0 ? Math.round((totalNet / totalGross) * 100) : 0;
+
+  const deductionsBreakdown = useMemo(
+    () =>
+      [
+        { name: 'EPF', amount: Math.round(totalPf) },
+        { name: 'ESI', amount: Math.round(totalEsi) },
+        { name: 'Prof. Tax', amount: Math.round(totalPt) },
+        { name: 'TDS', amount: Math.round(totalTds) },
+        { name: 'Loan EMI', amount: Math.round(totalLoanEmi) },
+      ].filter((d) => d.amount > 0),
+    [totalPf, totalEsi, totalPt, totalTds, totalLoanEmi]
+  );
+
+  const deptMixData = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of salaryHistory) {
+      const emp = employees.find((e) => e.id === r.employeeId);
+      const dept = emp?.department || 'General';
+      map.set(dept, (map.get(dept) || 0) + r.netPayable);
+    }
+    return Array.from(map.entries())
+      .map(([name, value]) => ({ name, value: Math.round(value) }))
+      .filter((d) => d.value > 0)
+      .sort((a, b) => b.value - a.value);
+  }, [salaryHistory, employees]);
 
   const handleExportCsv = () => {
     exportToCsv(
@@ -113,8 +158,34 @@ export function ReportsView({
             OvertimeHours: a.overtimeHours,
           })),
         },
+        {
+          name: 'Reimbursements',
+          rows: reimbursements.map((c) => ({
+            Date: c.date,
+            Employee: c.employeeName,
+            Department: c.department,
+            Category: c.category,
+            Title: c.title,
+            Amount: c.amount,
+            Currency: c.currency,
+            Status: c.status,
+          })),
+        },
+        {
+          name: 'Assets',
+          rows: assets.map((a) => ({
+            AssetTag: a.assetTag,
+            Name: a.name,
+            Category: a.category,
+            Department: a.department,
+            PurchaseDate: a.purchaseDate,
+            Value: a.purchaseValue,
+            WarrantyExpiry: a.warrantyExpiry,
+            Status: a.status,
+          })),
+        },
       ],
-      `${company.name.replace(/\s+/g, '_')}_Payroll_Workbook.xlsx`
+      `${company.name.replace(/\s+/g, '_')}_Company_Workbook.xlsx`
     );
   };
 
@@ -252,12 +323,84 @@ export function ReportsView({
             </ResponsiveContainer>
           </div>
         ) : (
-          <div className="h-[220px] flex flex-col items-center justify-center text-center">
+          <div className="py-10 flex flex-col items-center justify-center text-center gap-2">
+            <EmptyIllustration kind="finance" />
             <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No payroll data to chart yet</p>
-            <p className="mt-1 text-xs text-slate-400">Record monthly salaries to generate comparison charts and retention reports.</p>
+            <p className="text-xs text-slate-400">Record monthly salaries to generate comparison charts and retention reports.</p>
           </div>
         )}
       </Panel>
+
+      {(deductionsBreakdown.length > 0 || deptMixData.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <Panel className="p-5">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
+              Deductions Breakdown
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Total employee contributions across PF, ESI, PT, TDS, and loan EMIs.
+            </p>
+            {deductionsBreakdown.length > 0 ? (
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={deductionsBreakdown} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
+                    <YAxis tickFormatter={(v) => formatCurrency(Number(v), company.currency, { compact: true })} tick={{ fontSize: 11, fill: '#64748B' }} width={64} />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                      formatter={(val: unknown) => formatCurrency(Number(val) || 0, company.currency)}
+                    />
+                    <Bar dataKey="amount" name="Amount" fill="#D97706" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-8 text-center">No statutory deductions recorded yet.</p>
+            )}
+          </Panel>
+
+          <Panel className="p-5">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
+              Department Payout Mix
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Share of cumulative net payroll disbursed per department.
+            </p>
+            {deptMixData.length > 0 ? (
+              <div className="h-[220px] grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
+                <div className="sm:col-span-7 h-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={deptMixData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2} stroke="none">
+                        {deptMixData.map((d, i) => (
+                          <Cell key={d.name} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(val: unknown) => formatCurrency(Number(val) || 0, company.currency)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="sm:col-span-5 space-y-1.5 text-xs">
+                  {deptMixData.slice(0, 6).map((d, i) => (
+                    <div key={d.name} className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 truncate text-slate-600 dark:text-slate-300">
+                        <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
+                        <span className="truncate">{d.name}</span>
+                      </span>
+                      <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 shrink-0">
+                        {formatCurrency(d.value, company.currency, { compact: true })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-8 text-center">No department payouts recorded yet.</p>
+            )}
+          </Panel>
+        </div>
+      )}
 
       {/* Employee-wise Summary */}
       <Panel className="overflow-hidden">

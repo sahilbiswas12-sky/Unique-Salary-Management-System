@@ -1,6 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Download, FileText, Play, Trash2 } from 'lucide-react';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   AttendanceEntry,
   CompanyProfile,
   Employee,
@@ -20,7 +29,7 @@ import {
   StatMetric,
   StatusText,
 } from '../components/ui';
-import { REPORTS_GRAPHIC_URL } from '../data/seed';
+import { PAYROLL_BATCH_GRAPHIC_URL } from '../data/seed';
 
 export function PayrollRunView({
   company,
@@ -97,8 +106,28 @@ export function PayrollRunView({
     );
   }, [selectedRows]);
 
+  const deptAllocationData = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of selectedRows) {
+      const dept = r.employee.department || 'Unassigned';
+      map.set(dept, (map.get(dept) || 0) + r.netPayable);
+    }
+    return Array.from(map.entries())
+      .map(([department, payout]) => ({ department, payout: Math.round(payout) }))
+      .sort((a, b) => b.payout - a.payout);
+  }, [selectedRows]);
+
   const toggleInclude = (id: string) => {
     setExcludedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const selectAllRows = () => setExcludedIds({});
+  const clearAllRows = () => {
+    const next: Record<string, boolean> = {};
+    draftRows.forEach((r) => {
+      next[r.employee.id] = true;
+    });
+    setExcludedIds(next);
   };
 
   const handleExportBankCsv = () => {
@@ -137,8 +166,8 @@ export function PayrollRunView({
   return (
     <div className="space-y-6">
       <HeroBanner
-        imageSrc={REPORTS_GRAPHIC_URL}
-        imageAlt="Abstract financial prism graphic"
+        imageSrc={PAYROLL_BATCH_GRAPHIC_URL}
+        imageAlt="Automated payroll batch processing graphic"
         kicker={`${company.name} · Batch Processing`}
         title="Payroll Run Center"
         description="Process monthly payroll across every active employee with automatic attendance proration, active loan EMI deductions, and approved expense claims."
@@ -221,22 +250,26 @@ export function PayrollRunView({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatMetric
+          index={0}
           label="Employees Selected"
           value={`${selectedRows.length} / ${draftRows.length}`}
           meta="Active & probation staff"
         />
         <StatMetric
+          index={1}
           label="Total Gross Earnings"
           value={formatCurrency(totals.gross, company.currency)}
           meta="After attendance & overtime"
         />
         <StatMetric
+          index={2}
           label="Deductions & EMI"
           value={formatCurrency(totals.deductions, company.currency)}
           meta="PF, ESI, PT, TDS & loan EMI"
           tone="warning"
         />
         <StatMetric
+          index={3}
           label="Net Payout (incl. Claims)"
           value={formatCurrency(totals.net, company.currency)}
           meta={`${formatCurrency(totals.reimbursements, company.currency)} in approved claims`}
@@ -244,8 +277,42 @@ export function PayrollRunView({
         />
       </div>
 
+      {deptAllocationData.length > 0 && (
+        <Panel className="p-5">
+          <div className="mb-4">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Payout Allocation by Department
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Live net disbursement split across selected employees for {month}.
+            </p>
+          </div>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={deptAllocationData} margin={{ top: 6, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
+                <XAxis dataKey="department" tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
+                <Tooltip
+                  cursor={{ fill: 'rgba(148,163,184,0.12)' }}
+                  formatter={(val) => formatCurrency(Number(val) || 0, company.currency)}
+                  contentStyle={{
+                    backgroundColor: '#0F172A',
+                    borderColor: '#334155',
+                    borderRadius: 8,
+                    color: '#F8FAFC',
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="payout" name="Net Payout" fill="#0F766E" radius={[4, 4, 0, 0]} maxBarSize={56} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Panel>
+      )}
+
       <Panel>
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Live Payroll Preview — {month}
@@ -254,10 +321,21 @@ export function PayrollRunView({
               Review calculations or apply one-time bonus adjustments before posting.
             </p>
           </div>
+          {draftRows.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="secondary" onClick={selectAllRows}>
+                Select All
+              </Button>
+              <Button size="sm" variant="ghost" onClick={clearAllRows}>
+                Clear All
+              </Button>
+            </div>
+          )}
         </div>
 
         {draftRows.length === 0 ? (
           <EmptyState
+            illustration="payroll"
             title="No active employees ready for payroll"
             description="Add active or probation employees in the Employees directory first to compute a live monthly payroll batch."
             actionLabel="Go to Employees"
@@ -355,6 +433,7 @@ export function PayrollRunView({
 
         {payrollRuns.length === 0 ? (
           <EmptyState
+            illustration="payroll"
             title="No payroll runs posted yet"
             description="When you post a monthly batch above, a locked summary appears here and individual salary records are saved to Salary History."
           />

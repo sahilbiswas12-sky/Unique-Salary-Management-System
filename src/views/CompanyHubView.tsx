@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Download, Pin, Plus, Trash2 } from 'lucide-react';
+import { CalendarPlus, Check, Download, Pin, Plus, Trash2 } from 'lucide-react';
 import {
   CompanyAnnouncement,
   CompanyProfile,
@@ -8,16 +8,18 @@ import {
   HolidayEntry,
 } from '../types';
 import { getComplianceSummary } from '../utils/company';
+import { buildStandardIndianComplianceTemplates } from '../utils/enterprise';
 import { exportToCsv } from '../utils/exports';
 import { formatCurrency } from '../utils/payroll';
 import { generateSafeId, sanitizeText } from '../utils/validation';
+import { COMPLIANCE_VAULT_GRAPHIC_URL } from '../data/seed';
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   Field,
+  HeroBanner,
   Modal,
-  PageHeader,
   Panel,
   StatMetric,
   inputClassName,
@@ -42,6 +44,7 @@ export function CompanyHubView({
   onSaveHoliday,
   onDeleteHoliday,
   onSaveCompliance,
+  onBulkSaveCompliance,
   onMarkComplianceFiled,
   onDeleteCompliance,
   onSaveAnnouncement,
@@ -56,6 +59,7 @@ export function CompanyHubView({
   onSaveHoliday: (h: HolidayEntry) => void;
   onDeleteHoliday: (id: string) => void;
   onSaveCompliance: (c: ComplianceItem) => void;
+  onBulkSaveCompliance?: (items: ComplianceItem[]) => void;
   onMarkComplianceFiled: (id: string) => void;
   onDeleteCompliance: (id: string) => void;
   onSaveAnnouncement: (a: CompanyAnnouncement) => void;
@@ -63,6 +67,7 @@ export function CompanyHubView({
   onDeleteAnnouncement: (id: string) => void;
 }) {
   const [tab, setTab] = useState<'compliance' | 'holidays' | 'announcements'>('compliance');
+  const [compFilter, setCompFilter] = useState<'all' | 'upcoming' | 'overdue' | 'filed'>('all');
   const [confirmState, setConfirmState] = useState<{
     kind: 'holiday' | 'compliance' | 'announcement';
     id: string;
@@ -95,6 +100,34 @@ export function CompanyHubView({
   const [annPinned, setAnnPinned] = useState(false);
 
   const compSummary = useMemo(() => getComplianceSummary(complianceItems), [complianceItems]);
+  const filteredCompliance = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return complianceItems.filter((item) => {
+      if (compFilter === 'all') return true;
+      const effective: ComplianceStatus =
+        item.status === 'filed' ? 'filed' : item.dueDate && item.dueDate < today ? 'overdue' : item.status;
+      if (compFilter === 'upcoming') return effective === 'upcoming' || effective === 'in_progress';
+      return effective === compFilter;
+    });
+  }, [complianceItems, compFilter]);
+
+  const handleLoadStatutoryCalendar = () => {
+    const templates = buildStandardIndianComplianceTemplates(
+      company.id,
+      company.currency,
+      displayName || 'Finance'
+    );
+    const itemsToAdd: ComplianceItem[] = templates
+      .filter((t) => !complianceItems.some((existing) => existing.title === t.title && existing.period === t.period))
+      .map((t) => ({ ...t, id: generateSafeId('cmp') }));
+    if (itemsToAdd.length === 0) return;
+    if (onBulkSaveCompliance) {
+      onBulkSaveCompliance(itemsToAdd);
+    } else {
+      itemsToAdd.forEach((item) => onSaveCompliance(item));
+    }
+  };
+
   const sortedHolidays = useMemo(
     () => [...holidays].sort((a, b) => a.date.localeCompare(b.date)),
     [holidays]
@@ -185,11 +218,14 @@ export function CompanyHubView({
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <HeroBanner
+        imageSrc={COMPLIANCE_VAULT_GRAPHIC_URL}
+        imageAlt="Corporate governance and statutory compliance graphic"
+        kicker={`${company.name} · Governance Console`}
         title="Company Hub & Compliance"
         description="Manage statutory filing deadlines, the corporate holiday calendar, and internal company announcements from one governance console."
         actions={
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-900/60 backdrop-blur-sm rounded-lg border border-white/15">
             {(
               [
                 { id: 'compliance', label: `Compliance (${complianceItems.length})` },
@@ -203,8 +239,8 @@ export function CompanyHubView({
                 onClick={() => setTab(t.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   tab === t.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-200 hover:text-white'
                 }`}
               >
                 {t.label}
@@ -239,11 +275,32 @@ export function CompanyHubView({
           </div>
 
           <Panel>
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Statutory Compliance Calendar
-              </h2>
-              <div className="flex items-center gap-2">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Statutory Compliance Calendar
+                </h2>
+                <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800">
+                  {(['all', 'upcoming', 'overdue', 'filed'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setCompFilter(st)}
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-md capitalize cursor-pointer ${
+                        compFilter === st
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="secondary" onClick={handleLoadStatutoryCalendar}>
+                  <CalendarPlus className="w-3.5 h-3.5" /> Load Statutory Calendar
+                </Button>
                 {complianceItems.length > 0 && (
                   <Button
                     size="sm"
@@ -274,12 +331,13 @@ export function CompanyHubView({
               </div>
             </div>
 
-            {complianceItems.length === 0 ? (
+            {filteredCompliance.length === 0 ? (
               <EmptyState
-                title="No compliance filings scheduled"
-                description="Track EPF ECR returns, ESI filings, quarterly TDS (24Q), GST returns, Professional Tax, and ROC deadlines with due-date tracking."
-                actionLabel="Add First Filing"
-                onAction={() => setCompModal(true)}
+                illustration="compliance"
+                title={complianceItems.length === 0 ? 'No compliance filings scheduled' : 'No filings match this status'}
+                description="Load standard recurring Indian statutory deadlines (TDS, EPF, ESI, PT, GST, Form 24Q) with zero amounts, or schedule a custom filing."
+                actionLabel={complianceItems.length === 0 ? 'Load Statutory Calendar' : 'Add Filing'}
+                onAction={complianceItems.length === 0 ? handleLoadStatutoryCalendar : () => setCompModal(true)}
               />
             ) : (
               <div className="overflow-x-auto">
@@ -296,7 +354,7 @@ export function CompanyHubView({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
-                    {complianceItems.map((c) => {
+                    {filteredCompliance.map((c) => {
                       const st = complianceStatusLabel(c);
                       return (
                         <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
@@ -380,6 +438,7 @@ export function CompanyHubView({
 
           {sortedHolidays.length === 0 ? (
             <EmptyState
+              illustration="compliance"
               title="No holidays configured yet"
               description="Publish national, regional, optional, and company-specific holidays so HR and attendance teams stay aligned."
               actionLabel="Add First Holiday"
@@ -433,6 +492,7 @@ export function CompanyHubView({
 
           {sortedAnnouncements.length === 0 ? (
             <EmptyState
+              illustration="docs"
               title="No company announcements posted"
               description="Broadcast payroll date notices, policy updates, town halls, and urgent advisories across your organization."
               actionLabel="Post First Announcement"

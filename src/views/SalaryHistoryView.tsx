@@ -8,10 +8,11 @@ import {
   CartesianGrid,
   Tooltip,
 } from 'recharts';
-import { Check, Download, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, Download, FileSpreadsheet, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { CompanyProfile, CurrencyCode, Employee, SalaryRecord } from '../types';
 import { CURRENCY_CONFIG, formatCurrency } from '../utils/payroll';
-import { exportToCsv } from '../utils/exports';
+import { computePayrollVariance } from '../utils/enterprise';
+import { exportToCsv, exportToExcel } from '../utils/exports';
 import { generateSafeId, sanitizeText } from '../utils/validation';
 import {
   Button,
@@ -64,6 +65,13 @@ export function SalaryHistoryView({
   const totalNet = filtered.reduce((sum, r) => sum + r.netPayable, 0);
   const totalBonus = filtered.reduce((sum, r) => sum + r.bonus, 0);
   const avgNet = filtered.length > 0 ? totalNet / filtered.length : 0;
+  const variance = useMemo(() => computePayrollVariance(records), [records]);
+
+  const fmtDelta = (delta: number | null) => {
+    if (delta === null) return undefined;
+    const sign = delta > 0 ? '+' : '';
+    return `${sign}${delta}% vs ${variance.previousMonth}`;
+  };
 
   const sortedAsc = [...records].sort((a, b) => a.month.localeCompare(b.month));
   const chartData = sortedAsc.slice(-8).map((r) => ({
@@ -163,6 +171,36 @@ export function SalaryHistoryView({
     );
   };
 
+  const handleExportExcel = () => {
+    exportToExcel(
+      [
+        {
+          name: 'Salary History',
+          rows: filtered.map((r) => ({
+            Month: r.month,
+            Employee: r.employeeName,
+            PaymentDate: r.paymentDate,
+            Currency: r.currency,
+            Basic: r.basic,
+            HRA: r.hra,
+            Bonus: r.bonus,
+            GrossSalary: r.grossSalary,
+            PF: r.pfEmployee,
+            ESI: r.esiEmployee,
+            ProfessionalTax: r.professionalTax,
+            TDS: r.tds,
+            LoanEMI: r.loanEmi,
+            TotalDeductions: r.totalDeductions,
+            NetPayable: r.netPayable,
+            Status: r.status,
+            Note: r.note || '',
+          })),
+        },
+      ],
+      `${company.name.replace(/\s+/g, '_')}_Salary_History.xlsx`
+    );
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -174,6 +212,10 @@ export function SalaryHistoryView({
               <Download className="w-4 h-4" />
               <span>Export CSV</span>
             </Button>
+            <Button variant="secondary" onClick={handleExportExcel}>
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Export Excel</span>
+            </Button>
             <Button variant="primary" onClick={openNewModal}>
               <Plus className="w-4 h-4" />
               <span>Add Record</span>
@@ -183,10 +225,10 @@ export function SalaryHistoryView({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatMetric label="Total Gross Recorded" value={formatCurrency(totalGross, company.currency)} />
-        <StatMetric label="Total Net Disbursed" value={formatCurrency(totalNet, company.currency)} tone="positive" />
-        <StatMetric label="Average Net / Record" value={formatCurrency(avgNet, company.currency)} />
-        <StatMetric label="Total Bonuses Paid" value={formatCurrency(totalBonus, company.currency)} />
+        <StatMetric index={0} label="Total Gross Recorded" value={formatCurrency(totalGross, company.currency)} meta={fmtDelta(variance.grossDeltaPercent)} />
+        <StatMetric index={1} label="Total Net Disbursed" value={formatCurrency(totalNet, company.currency)} meta={fmtDelta(variance.netDeltaPercent)} tone="positive" />
+        <StatMetric index={2} label="Average Net / Record" value={formatCurrency(avgNet, company.currency)} meta={variance.previousMonth ? `Ded. Δ ${fmtDelta(variance.deductionDeltaPercent)}` : undefined} />
+        <StatMetric index={3} label="Total Bonuses Paid" value={formatCurrency(totalBonus, company.currency)} />
       </div>
 
       {chartData.length > 0 && (
@@ -260,6 +302,7 @@ export function SalaryHistoryView({
 
         {filtered.length === 0 ? (
           <EmptyState
+            illustration="payroll"
             title="No salary records found"
             description="Add a new record manually or save one from the Salary Calculator."
             actionLabel="Add Record"

@@ -25,6 +25,7 @@ import { generateSafeId, sanitizeText } from '../utils/validation';
 import {
   Button,
   ConfirmDialog,
+  EmptyIllustration,
   Field,
   HeroBanner,
   inputClassName,
@@ -191,14 +192,16 @@ export function ExpensesSavingsView({
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatMetric label="Monthly Take-Home" value={formatCurrency(calc.netPayable, company.currency)} />
-        <StatMetric label="Logged Monthly Expenses" value={formatCurrency(totalExpenses, company.currency)} tone="warning" />
+        <StatMetric index={0} label="Monthly Take-Home" value={formatCurrency(calc.netPayable, company.currency)} />
+        <StatMetric index={1} label="Logged Monthly Expenses" value={formatCurrency(totalExpenses, company.currency)} tone="warning" />
         <StatMetric
+          index={2}
           label="Net Monthly Savings"
           value={formatCurrency(monthlySavings, company.currency)}
           tone={monthlySavings >= 0 ? 'positive' : 'negative'}
         />
         <StatMetric
+          index={3}
           label="Savings Rate"
           value={`${savingsRate}%`}
           meta={savingsRate >= 25 ? 'Above 25% target' : 'Target 25%+ of net'}
@@ -247,9 +250,10 @@ export function ExpensesSavingsView({
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="h-[220px] flex flex-col items-center justify-center text-center">
+            <div className="py-8 flex flex-col items-center justify-center text-center gap-1.5">
+              <EmptyIllustration kind="finance" />
               <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No expenses logged yet</p>
-              <p className="mt-1 text-xs text-slate-400">Click Add Expense to record monthly spending and view category breakdowns.</p>
+              <p className="text-xs text-slate-400">Click Add Expense to record monthly spending and view category breakdowns.</p>
             </div>
           )}
         </Panel>
@@ -317,9 +321,10 @@ export function ExpensesSavingsView({
         </div>
 
         {savingsGoals.length === 0 ? (
-          <div className="py-8 text-center">
+          <div className="py-6 flex flex-col items-center justify-center text-center gap-1.5">
+            <EmptyIllustration kind="finance" />
             <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No savings goals yet</p>
-            <p className="mt-1 text-xs text-slate-400">Create a target to track monthly contributions and progress rings.</p>
+            <p className="text-xs text-slate-400">Create a target to track monthly contributions and progress rings.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
