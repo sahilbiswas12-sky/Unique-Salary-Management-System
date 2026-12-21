@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 
 export interface CommandItem {
@@ -45,7 +46,7 @@ export function CommandPalette({
     setActiveIndex(0);
   }, [query]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -63,9 +64,9 @@ export function CommandPalette({
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[8vh] sm:pt-[12vh] px-3 sm:px-4 bg-slate-950/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[110] flex items-start justify-center pt-[8vh] sm:pt-[12vh] px-3 sm:px-4 bg-slate-950/60 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Global workspace search"
@@ -136,6 +137,7 @@ export function CommandPalette({
           <span>Esc to close</span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

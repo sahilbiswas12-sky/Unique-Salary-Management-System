@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 
 export function PageHeader({
@@ -385,18 +386,35 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
-  if (!open) return null;
-  return (
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [open, onClose]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="wb-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/55 backdrop-blur-[3px]"
+      className="wb-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-950/60 backdrop-blur-[3px]"
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onClick={onClose}
     >
       <div
-        className={`wb-modal-panel w-full ${maxWidth} max-h-[92dvh] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden`}
+        className={`wb-modal-panel relative w-full ${maxWidth} max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-2.5rem)] my-auto flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden`}
+        onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-[#111827]">
           <div className="min-w-0">
             <h2 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-50">{title}</h2>
             {description && (
@@ -412,9 +430,10 @@ export function Modal({
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-4 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1">{children}</div>
+        <div className="px-4 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -547,7 +566,7 @@ export function ToastBanner({
   toast: { type: 'success' | 'error' | 'info'; message: string } | null;
   onDismiss: () => void;
 }) {
-  if (!toast) return null;
+  if (!toast || typeof document === 'undefined') return null;
   const Icon =
     toast.type === 'success'
       ? CheckCircle2
@@ -561,9 +580,9 @@ export function ToastBanner({
         ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200'
         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100';
 
-  return (
+  return createPortal(
     <div
-      className={`wb-toast-enter fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg sm:max-w-sm ${color}`}
+      className={`wb-toast-enter fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-5 sm:right-5 z-[120] flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg sm:max-w-sm ${color}`}
       role="status"
       aria-live="polite"
     >
@@ -577,7 +596,8 @@ export function ToastBanner({
       >
         <X className="w-3.5 h-3.5" />
       </button>
-    </div>
+    </div>,
+    document.body
   );
 }
 
